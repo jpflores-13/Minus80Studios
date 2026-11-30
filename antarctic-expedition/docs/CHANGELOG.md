@@ -4,6 +4,16 @@ All dates are build order, not calendar order (this game was built in one contin
 
 ## Unreleased
 
+### Changed (2026-11-30, after playtesting)
+
+- DIVE works by touch for the first time (hold to swim, photo and sample buttons). It had no touch
+  controls before. Pause buttons and R to restart everywhere; keyboard control for RECONSTRUCT.
+- Playable tutorials for DIVE, ONE DROP and RECONSTRUCT, skippable, replayable from HOW TO PLAY.
+- One-line briefings, picture-based "FIND" card, short results.
+- New art: painted animals, diver, ice ceiling, sea floor, light, bubbles, polaroids, eyepiece view.
+- Animals appear sooner and the microscope field is larger.
+- Quick key presses no longer skip menu rows.
+
 - Project scaffold matching the studio's standard tooling (Phaser, TypeScript, Vite, Vitest, ESLint,
   Prettier) and shared UI/audio/progress conventions.
 - ONE DROP's pure engine: weighted spawn tables, the four-category classification

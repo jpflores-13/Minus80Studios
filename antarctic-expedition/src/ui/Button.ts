@@ -22,9 +22,10 @@ export class Button {
       .rectangle(x, y, w, h, color)
       .setStrokeStyle(3, PALETTE.gold)
       .setDepth(50)
-      .setScrollFactor(0);
+      .setScrollFactor(0)
+      .setRounded(Math.min(18, h / 2.6));
     this.label = scene.add
-      .text(x, y, text, { ...TEXT_STYLES.label, align: 'center' })
+      .text(x, y, text, { ...TEXT_STYLES.label, fontSize: '20px', align: 'center' })
       .setOrigin(0.5)
       .setDepth(51)
       .setScrollFactor(0);

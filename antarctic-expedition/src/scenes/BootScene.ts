@@ -11,7 +11,13 @@ export class BootScene extends Phaser.Scene {
     makeArt(this);
     if (import.meta.env.DEV) {
       const scene = new URLSearchParams(window.location.search).get('scene');
-      if (scene) return void this.scene.start(scene, { scale: 'drop' });
+      if (scene)
+        return void this.scene.start(scene, {
+          scaleId: 'drop',
+          nextScale: 'drop',
+          index: 0,
+          id: 'dive-arcade',
+        });
     }
     this.scene.start('Title');
   }

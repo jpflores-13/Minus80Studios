@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { sound } from '../audio/Sound';
 import { PALETTE } from '../config/gameConfig';
 import { CAMPAIGN } from '../content/campaign';
+import { underIce } from '../render/ocean';
 import { Menu } from '../ui/Menu';
 import { TEXT_STYLES } from '../ui/text';
 
@@ -19,6 +20,7 @@ export class ExpeditionIntroScene extends Phaser.Scene {
     }
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.midnight).fadeIn(300);
+    underIce(this, data.index + 1);
 
     // Each block is stacked off the measured height of the one before it, not a guessed fixed
     // offset — the narrative text varies a fair amount in length across the seven expeditions,
@@ -26,7 +28,7 @@ export class ExpeditionIntroScene extends Phaser.Scene {
     // above with the old fixed y=280.
     let y = 120;
     const header = this.add
-      .text(width / 2, y, `EXPEDITION ${expedition.number} OF ${CAMPAIGN.length}`, {
+      .text(width / 2, y, `${expedition.number} / ${CAMPAIGN.length}`, {
         ...TEXT_STYLES.hint,
       })
       .setOrigin(0.5, 0);
@@ -34,13 +36,19 @@ export class ExpeditionIntroScene extends Phaser.Scene {
     const title = this.add
       .text(width / 2, y, expedition.title.toUpperCase(), {
         ...TEXT_STYLES.title,
+        fontSize: '64px',
+        stroke: '#04141f',
+        strokeThickness: 10,
         color: PALETTE.textGold,
       })
       .setOrigin(0.5, 0);
     y += title.height + 30;
     const narrative = this.add
       .text(width / 2, y, expedition.narrative, {
-        ...TEXT_STYLES.body,
+        ...TEXT_STYLES.title,
+        fontSize: '34px',
+        stroke: '#04141f',
+        strokeThickness: 8,
         align: 'center',
         wordWrap: { width: width - 300 },
       })

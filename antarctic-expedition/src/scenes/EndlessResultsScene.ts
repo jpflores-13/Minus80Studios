@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { underIce } from '../render/ocean';
 import { sound } from '../audio/Sound';
 import { PALETTE } from '../config/gameConfig';
 import { progress } from '../config/progress';
@@ -13,6 +14,7 @@ export class EndlessResultsScene extends Phaser.Scene {
   create(data: { score: number; laps: number }): void {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.midnight).fadeIn(200);
+    underIce(this, 4, false);
     const best = progress().bestEndless;
 
     // Stacked off each block's measured height — see OneDropResultsScene for the same fix.

@@ -4,6 +4,7 @@ import { PALETTE } from '../config/gameConfig';
 import { saveProgress } from '../config/progress';
 import { SCALE_ORDER, SCALES } from '../content/organisms';
 import { KIENLE_PROFILE } from '../content/science';
+import { underIce } from '../render/ocean';
 import { Menu } from '../ui/Menu';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 
@@ -20,17 +21,12 @@ export class CampaignEndingScene extends Phaser.Scene {
     saveProgress({ seenEnding: true });
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.ink).fadeIn(400);
+    underIce(this, 5);
 
-    addCenteredText(this, 70, 'SEVEN EXPEDITIONS COMPLETE', {
+    addCenteredText(this, 70, 'ONE OCEAN, EVERY SCALE', {
       ...TEXT_STYLES.title,
       color: PALETTE.textGold,
     });
-    addCenteredText(
-      this,
-      110,
-      'From a leopard seal’s call to a single frozen molecule — one connected ocean, at every scale.',
-      { ...TEXT_STYLES.hint, align: 'center', wordWrap: { width: width - 200 } },
-    );
 
     const g = this.add.graphics();
     const stepW = (width - 160) / SCALE_ORDER.length;
@@ -79,14 +75,11 @@ export class CampaignEndingScene extends Phaser.Scene {
       .setOrigin(0.5, 0);
     y += bio.height + 20;
     const note = this.add
-      .text(
-        0,
-        y,
-        'This game simplifies real research into playable mechanics. Open the Discovery Journal ' +
-          'and Scientific Mysteries to see the sources behind what you found, and what real ' +
-          'scientists still do not know.',
-        { ...TEXT_STYLES.hint, align: 'center', wordWrap: { width: width - 260 } },
-      )
+      .text(0, y, 'Real research, simplified for play. Sources are in the Journal.', {
+        ...TEXT_STYLES.hint,
+        align: 'center',
+        wordWrap: { width: width - 260 },
+      })
       .setOrigin(0.5, 0);
     y += note.height;
     section.add([header, bio, note]);

@@ -8,14 +8,14 @@ export function diveRoundFor(id: string, name: string, nextScale: ScaleId): Dive
   return {
     id,
     name,
-    fieldWidth: 960,
-    fieldHeight: 600,
+    fieldWidth: 1200,
+    fieldHeight: 570,
     durationSeconds: 60,
     battery: 8,
-    diverSpeed: 140,
+    diverSpeed: 190,
     spawnTable,
-    maxWildlife: 5,
-    spawnRate: 0.15,
-    sampleSite: { x: 860, y: 540, radius: 70, scaleId: nextScale },
+    maxWildlife: 6,
+    spawnRate: 0.6,
+    sampleSite: { x: 170, y: 480, radius: 74, scaleId: nextScale },
   };
 }

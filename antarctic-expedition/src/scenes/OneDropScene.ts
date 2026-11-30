@@ -18,7 +18,11 @@ import {
   type ParticleKind,
 } from '../systems/oneDrop';
 import { announce } from '../ui/announce';
-import { addCenteredText, TEXT_STYLES } from '../ui/text';
+import { eyepiece } from '../render/ocean';
+import { Button } from '../ui/Button';
+import { shouldPlayTutorial, startCoach } from '../ui/Coach';
+import { burst, ring, shake } from '../ui/fx';
+import { TEXT_STYLES } from '../ui/text';
 
 const KIND_COLOR: Record<ParticleKind, number> = {
   target: PALETTE.mint,
@@ -38,6 +42,10 @@ interface Sprite {
   mark: Phaser.GameObjects.Arc;
   markLabel: Phaser.GameObjects.Text;
 }
+
+/** The microscope field is drawn larger than the simulation, so fingers can hit it. */
+const ZOOM = 1.32;
+const BIG = 1.9;
 
 /**
  * ONE DROP: a round of microscope-field documentation. Tap (or select + Enter) a particle to
@@ -59,6 +67,7 @@ export class OneDropScene extends Phaser.Scene {
   private selected: number | null = null;
   private selectRing!: Phaser.GameObjects.Arc;
   private ended = false;
+  private held = false;
   private speedMul = 1;
   private campaignIndex: number | undefined;
 
@@ -79,22 +88,23 @@ export class OneDropScene extends Phaser.Scene {
     this.state = createOneDrop(config, Math.floor(Math.random() * 1e9));
 
     const { width, height } = this.scale;
-    this.center = { x: width / 2, y: height / 2 + 30 };
+    this.center = { x: width / 2, y: height / 2 + 14 };
     this.cameras.main.setBackgroundColor(PALETTE.midnight).fadeIn(200);
 
-    addCenteredText(this, 44, `${info.name.toUpperCase()} — ${info.instrument}`, TEXT_STYLES.title);
-
-    const field = this.add.circle(
-      this.center.x,
-      this.center.y,
-      config.fieldRadius,
-      PALETTE.marine,
-      0.5,
-    );
-    field.setStrokeStyle(3, PALETTE.glacier, 0.6);
+    this.held = false;
+    const tone = { drop: 0x2f7f9c, microbial: 0x1f5f3f, viral: 0x3a2f78 }[this.scaleId as string];
+    eyepiece(this, this.center.x, this.center.y, config.fieldRadius * ZOOM, tone ?? 0x1f5f7c);
+    // The wanted card: what to look for, as a picture.
+    const wx = width - 130;
     this.add
-      .circle(this.center.x, this.center.y, config.fieldRadius + 20, PALETTE.ink, 0)
-      .setStrokeStyle(2, PALETTE.ink, 0.3);
+      .rectangle(wx, 250, 200, 220, PALETTE.ink, 0.85)
+      .setStrokeStyle(3, PALETTE.mint)
+      .setRounded(18);
+    this.add.text(wx, 168, 'FIND', { ...TEXT_STYLES.hud, color: PALETTE.textMint }).setOrigin(0.5);
+    this.add
+      .image(wx, 258, organismTextureKey(config.objective.targetTypeId))
+      .setDisplaySize(110, 110)
+      .setTint(KIND_COLOR.target);
 
     this.selectRing = this.add
       .circle(0, 0, 10)
@@ -102,25 +112,16 @@ export class OneDropScene extends Phaser.Scene {
       .setVisible(false);
 
     this.hud = {
-      score: this.add.text(24, 90, '', TEXT_STYLES.hud),
-      combo: this.add.text(24, 118, '', { ...TEXT_STYLES.hud, color: PALETTE.textGold }),
-      objective: this.add.text(width - 24, 90, '', TEXT_STYLES.hud).setOrigin(1, 0),
-      time: this.add.text(width - 24, 118, '', TEXT_STYLES.hud).setOrigin(1, 0),
+      score: this.add.text(24, 24, '', { ...TEXT_STYLES.title, fontSize: '40px' }),
+      combo: this.add.text(24, 76, '', { ...TEXT_STYLES.title, color: PALETTE.textGold }),
+      objective: this.add
+        .text(wx, 336, '', { ...TEXT_STYLES.hud, color: PALETTE.textMint })
+        .setOrigin(0.5),
+      time: this.add.text(width / 2, 18, '', TEXT_STYLES.hud).setOrigin(0.5, 0),
     };
 
-    addCenteredText(
-      this,
-      height - 70,
-      'Tap a particle to document the target · tap its ? badge if you are not sure',
-      TEXT_STYLES.hint,
-    );
-    addCenteredText(
-      this,
-      height - 46,
-      'Keyboard: Tab selects the nearest particle, Enter documents it, U marks it uncertain',
-      TEXT_STYLES.hint,
-    );
-
+    new Button(this, width - 60, 44, 80, 64, 'II', () => this.pause());
+    this.input.keyboard?.addKey('R').on('down', () => this.scene.restart(data));
     const esc = this.input.keyboard?.addKey('ESC');
     const pKey = this.input.keyboard?.addKey('P');
     esc?.on('down', () => this.pause());
@@ -129,13 +130,54 @@ export class OneDropScene extends Phaser.Scene {
       e.preventDefault();
       this.cycleSelection();
     });
-    this.input.keyboard?.on('keydown-ENTER', () => this.resolveSelected('capture'));
-    this.input.keyboard?.on('keydown-U', () => this.resolveSelected('unknown'));
+    for (const k of ['ENTER', 'SPACE'])
+      this.input.keyboard?.on(`keydown-${k}`, () => this.resolveSelected('capture'));
+    for (const k of ['U', 'E'])
+      this.input.keyboard?.on(`keydown-${k}`, () => this.resolveSelected('unknown'));
+    this.input.keyboard?.on('keydown-N', () => this.cycleSelection());
 
     sound.playSong('drop');
     announce(`${info.name}. Document ${config.objective.count} targets before time runs out.`);
 
     this.refreshHud();
+    this.maybeTutorial();
+  }
+
+  private maybeTutorial(): void {
+    if (!shouldPlayTutorial('onedrop')) return;
+    this.held = true;
+    const s = this.state;
+    const find = (kind: string) => {
+      const p = s.particles.find((x) => x.alive && x.kind === kind);
+      return p
+        ? { x: this.center.x + p.x * ZOOM, y: this.center.y + p.y * ZOOM, r: p.radius * BIG + 18 }
+        : null;
+    };
+    let before = 0;
+    startCoach(this, {
+      id: 'onedrop',
+      offset: 70,
+      skipAt: { x: 290, y: 130 },
+      steps: [
+        {
+          text: { touch: 'Find it. Tap it!', keys: 'Find it. Click it, or TAB then ENTER' },
+          target: () => find('target'),
+          done: () => s.captured >= 1,
+        },
+        {
+          text: 'Again! Build a combo',
+          target: () => find('target'),
+          done: () => s.captured >= 2,
+        },
+        {
+          text: { touch: 'Can’t tell? Tap its ?', keys: 'Can’t tell? Click its ?, or press U' },
+          enter: () => (before = s.unknownsDocumented),
+          target: () => find('unknown'),
+          done: () => s.unknownsDocumented > before,
+        },
+      ],
+      onEnd: () => (this.held = false),
+    });
   }
 
   private pause(): void {
@@ -152,6 +194,9 @@ export class OneDropScene extends Phaser.Scene {
   override update(_time: number, deltaMs: number): void {
     if (this.ended) return;
     const dt = (deltaMs / 1000) * this.speedMul;
+    if (this.held) {
+      this.state.time = Math.min(this.state.time, 0.5);
+    }
     const events = stepOneDrop(this.state, dt);
     this.syncSprites();
     this.handleEvents(events);
@@ -164,7 +209,7 @@ export class OneDropScene extends Phaser.Scene {
       this.selectRing.setVisible(false);
     } else if (this.selected !== null) {
       const p = this.state.particles.find((x) => x.id === this.selected);
-      if (p) this.selectRing.setPosition(this.center.x + p.x, this.center.y + p.y);
+      if (p) this.selectRing.setPosition(this.center.x + p.x * ZOOM, this.center.y + p.y * ZOOM);
     }
   }
 
@@ -178,11 +223,11 @@ export class OneDropScene extends Phaser.Scene {
         s = this.makeSprite(p);
         this.sprites.set(p.id, s);
       }
-      const x = this.center.x + p.x;
-      const y = this.center.y + p.y;
+      const x = this.center.x + p.x * ZOOM;
+      const y = this.center.y + p.y * ZOOM;
       s.ring.setPosition(x, y);
       s.body.setPosition(x, y);
-      s.mark.setPosition(x + p.radius * 0.8, y - p.radius * 0.8);
+      s.mark.setPosition(x + p.radius * BIG * 0.95, y - p.radius * BIG * 0.95);
       s.markLabel.setPosition(s.mark.x, s.mark.y);
     }
     for (const [id, s] of this.sprites) {
@@ -198,27 +243,27 @@ export class OneDropScene extends Phaser.Scene {
 
   private makeSprite(p: Particle): Sprite {
     const color = KIND_COLOR[p.kind];
-    const x = this.center.x + p.x;
-    const y = this.center.y + p.y;
+    const x = this.center.x + p.x * ZOOM;
+    const y = this.center.y + p.y * ZOOM;
 
     const ring = this.add
-      .circle(x, y, p.radius + 3, 0x000000, 0)
+      .circle(x, y, p.radius * BIG + 3, 0x000000, 0)
       .setStrokeStyle(2, p.kind === 'artifact' ? PALETTE.coral : PALETTE.ice, 0.7);
 
     const body = this.add
       .image(x, y, organismTextureKey(p.typeId))
-      .setDisplaySize(p.radius * 2, p.radius * 2)
+      .setDisplaySize(p.radius * BIG * 2, p.radius * BIG * 2)
       .setTint(color)
       .setAlpha(p.kind === 'unknown' ? 0.55 : 1)
       .setInteractive({ useHandCursor: true });
     body.on('pointerup', () => this.capture(p.id));
 
     const mark = this.add.circle(
-      body.x + p.radius * 0.8,
-      body.y - p.radius * 0.8,
-      9,
+      body.x + p.radius * BIG * 0.95,
+      body.y - p.radius * BIG * 0.95,
+      16,
       PALETTE.ink,
-      0.85,
+      0.92,
     );
     mark.setStrokeStyle(2, PALETTE.amber, 1);
     mark.setInteractive({ useHandCursor: true });
@@ -227,16 +272,25 @@ export class OneDropScene extends Phaser.Scene {
       .text(mark.x, mark.y, '?', {
         ...TEXT_STYLES.small,
         color: PALETTE.textAmber,
-        fontSize: '14px',
+        fontSize: '22px',
+        fontStyle: 'bold',
       })
       .setOrigin(0.5);
 
     return { ring, body, mark, markLabel };
   }
 
+  private hit = { x: 0, y: 0 };
+
+  private aim(id: number): void {
+    const p = this.state.particles.find((x) => x.id === id);
+    if (p) this.hit = { x: this.center.x + p.x * ZOOM, y: this.center.y + p.y * ZOOM };
+  }
+
   private capture(id: number): void {
     if (this.ended) return;
     sound.unlock();
+    this.aim(id);
     const events = capture(this.state, id);
     this.handleEvents(events);
   }
@@ -244,6 +298,7 @@ export class OneDropScene extends Phaser.Scene {
   private documentUnknown(id: number): void {
     if (this.ended) return;
     sound.unlock();
+    this.aim(id);
     const events = markUnknown(this.state, id);
     this.handleEvents(events);
   }
@@ -256,8 +311,8 @@ export class OneDropScene extends Phaser.Scene {
     this.selected = next.id;
     this.selectRing
       .setVisible(true)
-      .setRadius(next.radius + 8)
-      .setPosition(this.center.x + next.x, this.center.y + next.y);
+      .setRadius(next.radius * BIG + 8)
+      .setPosition(this.center.x + next.x * ZOOM, this.center.y + next.y * ZOOM);
     announce(`Selected a ${next.kind === 'target' ? 'possible target' : 'particle'}.`);
   }
 
@@ -273,16 +328,22 @@ export class OneDropScene extends Phaser.Scene {
         sound.play('capture');
         if (e.combo > 1) sound.play('combo');
         if (e.typeId in JOURNAL_ENTRIES) discover(e.typeId, 2);
-        this.popup(`+${e.points}`, PALETTE.textMint, this.center.x, this.center.y - 200);
+        this.popup(`+${e.points}`, PALETTE.textMint, this.hit.x, this.hit.y - 20);
+        ring(this, this.hit.x, this.hit.y, PALETTE.mint, 70);
+        burst(this, this.hit.x, this.hit.y, [PALETTE.mint, PALETTE.ice], 12 + e.combo * 3, {
+          speed: 200,
+        });
       } else if (e.type === 'wrong') {
         sound.play('miss');
-        this.popup('NOT A MATCH', PALETTE.textCoral, this.center.x, this.center.y - 200);
+        this.popup('Nope!', PALETTE.textCoral, this.hit.x, this.hit.y - 20);
+        shake(this, 100, 0.004);
       } else if (e.type === 'documentedUnknown') {
         sound.play('discover');
-        this.popup('DOCUMENTED', PALETTE.textAmber, this.center.x, this.center.y - 200);
+        this.popup('Good call!', PALETTE.textAmber, this.hit.x, this.hit.y - 20);
+        ring(this, this.hit.x, this.hit.y, PALETTE.amber, 70);
         announce('Documented as an uncertain observation.');
       } else if (e.type === 'missedUnknown') {
-        this.popup('NOTED', PALETTE.textDim, this.center.x, this.center.y - 200);
+        this.popup('Noted', PALETTE.textDim, this.center.x, this.center.y - 200);
       } else if (e.type === 'won' || e.type === 'lost') {
         this.finish(e.type === 'won');
       }
@@ -290,7 +351,16 @@ export class OneDropScene extends Phaser.Scene {
   }
 
   private popup(text: string, color: string, x: number, y: number): void {
-    const t = this.add.text(x, y, text, { ...TEXT_STYLES.hud, color }).setOrigin(0.5);
+    const t = this.add
+      .text(x, y, text, {
+        ...TEXT_STYLES.title,
+        fontSize: '34px',
+        color,
+        stroke: '#03090f',
+        strokeThickness: 6,
+      })
+      .setOrigin(0.5)
+      .setDepth(20);
     this.tweens.add({
       targets: t,
       y: y - 40,
@@ -301,11 +371,9 @@ export class OneDropScene extends Phaser.Scene {
   }
 
   private refreshHud(): void {
-    this.hud.score.setText(`SCORE ${this.state.score}`);
-    this.hud.combo.setText(this.state.combo > 1 ? `COMBO x${this.state.combo}` : '');
-    this.hud.objective.setText(
-      `${this.state.captured} / ${this.state.config.objective.count} DOCUMENTED`,
-    );
+    this.hud.score.setText(`${this.state.score}`);
+    this.hud.combo.setText(this.state.combo > 1 ? `×${this.state.combo}` : '');
+    this.hud.objective.setText(`${this.state.captured} / ${this.state.config.objective.count}`);
     const remaining = Math.max(0, this.state.config.durationSeconds - this.state.time);
     this.hud.time.setText(`${remaining.toFixed(0)}s`);
   }

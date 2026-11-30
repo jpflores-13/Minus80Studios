@@ -15,7 +15,10 @@ import {
   type ParticleKind,
 } from '../systems/oneDrop';
 import { announce } from '../ui/announce';
-import { addCenteredText, TEXT_STYLES } from '../ui/text';
+import { organismTextureKey } from '../render/art';
+import { eyepiece } from '../render/ocean';
+import { Button } from '../ui/Button';
+import { TEXT_STYLES } from '../ui/text';
 
 const KIND_COLOR: Record<ParticleKind, number> = {
   target: PALETTE.mint,
@@ -29,6 +32,10 @@ interface Sprite {
   mark: Phaser.GameObjects.Arc;
   markLabel: Phaser.GameObjects.Text;
 }
+
+/** The microscope field is drawn larger than the simulation, so fingers can hit it. */
+const ZOOM = 1.32;
+const BIG = 1.9;
 
 /**
  * ENDLESS EXPEDITION: ONE DROP rounds cycle through every scale in order, lap after lap, with
@@ -50,6 +57,7 @@ export class EndlessScene extends Phaser.Scene {
   private selected: number | null = null;
   private selectRing!: Phaser.GameObjects.Arc;
   private ended = false;
+  private wanted: Phaser.GameObjects.Image | undefined;
   private speedMul = 1;
 
   constructor() {
@@ -61,37 +69,32 @@ export class EndlessScene extends Phaser.Scene {
     this.totalScore = 0;
     this.speedMul = progress().relaxedMicroscopy ? 0.65 : 1;
     const { width, height } = this.scale;
-    this.center = { x: width / 2, y: height / 2 + 30 };
+    this.center = { x: width / 2, y: height / 2 + 14 };
     this.cameras.main.setBackgroundColor(PALETTE.midnight);
 
-    addCenteredText(this, 44, 'ENDLESS EXPEDITION', TEXT_STYLES.title);
+    eyepiece(this, this.center.x, this.center.y, 230 * ZOOM, 0x2f7f9c);
+    this.wanted?.destroy();
+    this.wanted = undefined;
+    const wx = width - 130;
     this.add
-      .circle(this.center.x, this.center.y, 220, PALETTE.marine, 0.5)
-      .setStrokeStyle(3, PALETTE.glacier, 0.6);
+      .rectangle(wx, 250, 200, 220, PALETTE.ink, 0.85)
+      .setStrokeStyle(3, PALETTE.mint)
+      .setRounded(18);
+    this.add.text(wx, 168, 'FIND', { ...TEXT_STYLES.hud, color: PALETTE.textMint }).setOrigin(0.5);
+
     this.selectRing = this.add
       .circle(0, 0, 10)
       .setStrokeStyle(3, PALETTE.ice, 0.9)
       .setVisible(false);
 
     this.hud = {
-      score: this.add.text(24, 90, '', TEXT_STYLES.hud),
-      lap: this.add.text(24, 118, '', { ...TEXT_STYLES.hud, color: PALETTE.textGold }),
-      objective: this.add.text(width - 24, 90, '', TEXT_STYLES.hud).setOrigin(1, 0),
-      time: this.add.text(width - 24, 118, '', TEXT_STYLES.hud).setOrigin(1, 0),
+      score: this.add.text(24, 24, '', { ...TEXT_STYLES.title, fontSize: '40px' }),
+      lap: this.add.text(24, 76, '', { ...TEXT_STYLES.hud, color: PALETTE.textGold }),
+      objective: this.add.text(wx, 336, '', TEXT_STYLES.hud).setOrigin(0.5),
+      time: this.add.text(width / 2, 18, '', TEXT_STYLES.hud).setOrigin(0.5, 0),
     };
-
-    addCenteredText(
-      this,
-      height - 70,
-      'Tap a particle to document the target · tap its ? badge if you are not sure',
-      TEXT_STYLES.hint,
-    );
-    addCenteredText(
-      this,
-      height - 46,
-      'Keyboard: Tab selects the nearest particle, Enter documents it, U marks it uncertain',
-      TEXT_STYLES.hint,
-    );
+    new Button(this, width - 60, 44, 80, 64, 'II', () => this.pause());
+    this.input.keyboard?.addKey('R').on('down', () => this.scene.restart());
 
     const esc = this.input.keyboard?.addKey('ESC');
     const pKey = this.input.keyboard?.addKey('P');
@@ -119,6 +122,11 @@ export class EndlessScene extends Phaser.Scene {
     this.sprites.clear();
     const config = endlessRoundFor(this.lap);
     this.state = createOneDrop(config, Math.floor(Math.random() * 1e9));
+    this.wanted?.destroy();
+    this.wanted = this.add
+      .image(this.scale.width - 130, 258, organismTextureKey(config.objective.targetTypeId))
+      .setDisplaySize(110, 110)
+      .setTint(PALETTE.mint);
     announce(`${config.name}. Document ${config.objective.count} targets.`);
     sound.playSong('drop');
     this.refreshHud();
@@ -144,7 +152,7 @@ export class EndlessScene extends Phaser.Scene {
       this.selectRing.setVisible(false);
     } else if (this.selected !== null) {
       const p = this.state.particles.find((x) => x.id === this.selected);
-      if (p) this.selectRing.setPosition(this.center.x + p.x, this.center.y + p.y);
+      if (p) this.selectRing.setPosition(this.center.x + p.x * ZOOM, this.center.y + p.y * ZOOM);
     }
   }
 
@@ -158,10 +166,10 @@ export class EndlessScene extends Phaser.Scene {
         s = this.makeSprite(p);
         this.sprites.set(p.id, s);
       }
-      s.body.setPosition(this.center.x + p.x, this.center.y + p.y);
+      s.body.setPosition(this.center.x + p.x * ZOOM, this.center.y + p.y * ZOOM);
       s.mark.setPosition(
-        this.center.x + p.x + p.radius * 0.8,
-        this.center.y + p.y - p.radius * 0.8,
+        this.center.x + p.x * ZOOM + p.radius * BIG * 0.95,
+        this.center.y + p.y * ZOOM - p.radius * BIG * 0.95,
       );
       s.markLabel.setPosition(s.mark.x, s.mark.y);
     }
@@ -178,9 +186,9 @@ export class EndlessScene extends Phaser.Scene {
   private makeSprite(p: Particle): Sprite {
     const color = KIND_COLOR[p.kind];
     const body = this.add.circle(
-      this.center.x + p.x,
-      this.center.y + p.y,
-      p.radius,
+      this.center.x + p.x * ZOOM,
+      this.center.y + p.y * ZOOM,
+      p.radius * BIG,
       color,
       p.kind === 'unknown' ? 0.35 : 0.9,
     );
@@ -189,8 +197,8 @@ export class EndlessScene extends Phaser.Scene {
     body.on('pointerup', () => this.capture(p.id));
 
     const mark = this.add.circle(
-      body.x + p.radius * 0.8,
-      body.y - p.radius * 0.8,
+      body.x + p.radius * BIG * 0.95,
+      body.y - p.radius * BIG * 0.95,
       9,
       PALETTE.ink,
       0.85,
@@ -229,8 +237,8 @@ export class EndlessScene extends Phaser.Scene {
     this.selected = next.id;
     this.selectRing
       .setVisible(true)
-      .setRadius(next.radius + 8)
-      .setPosition(this.center.x + next.x, this.center.y + next.y);
+      .setRadius(next.radius * BIG + 8)
+      .setPosition(this.center.x + next.x * ZOOM, this.center.y + next.y * ZOOM);
   }
 
   private resolveSelected(action: 'capture' | 'unknown'): void {
@@ -251,7 +259,7 @@ export class EndlessScene extends Phaser.Scene {
         this.popup('NOT A MATCH', PALETTE.textCoral);
       } else if (e.type === 'documentedUnknown') {
         sound.play('discover');
-        this.popup('DOCUMENTED', PALETTE.textAmber);
+        this.popup('Good call!', PALETTE.textAmber);
       } else if (e.type === 'won') {
         this.totalScore += this.state.score;
         this.lap++;
@@ -277,11 +285,9 @@ export class EndlessScene extends Phaser.Scene {
   }
 
   private refreshHud(): void {
-    this.hud.score.setText(`SCORE ${this.totalScore + this.state.score}`);
+    this.hud.score.setText(`${this.totalScore + this.state.score}`);
     this.hud.lap.setText(`LAP ${this.lap + 1}`);
-    this.hud.objective.setText(
-      `${this.state.captured} / ${this.state.config.objective.count} DOCUMENTED`,
-    );
+    this.hud.objective.setText(`${this.state.captured} / ${this.state.config.objective.count}`);
     const remaining = Math.max(0, this.state.config.durationSeconds - this.state.time);
     this.hud.time.setText(`${remaining.toFixed(0)}s`);
   }

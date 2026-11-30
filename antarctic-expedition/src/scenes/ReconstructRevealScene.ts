@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { sound } from '../audio/Sound';
 import { PALETTE } from '../config/gameConfig';
 import { clearExpedition } from '../config/progress';
+import { light, motes, vignette } from '../ui/fx';
 import { Menu, type MenuItem } from '../ui/Menu';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 
@@ -54,16 +55,18 @@ export class ReconstructRevealScene extends Phaser.Scene {
   create(data: { campaignIndex?: number } = {}): void {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.ink).fadeIn(300);
-    addCenteredText(this, 90, 'STRUCTURE RECOVERED', {
+    addCenteredText(this, 90, 'A SHAPE APPEARS!', {
       ...TEXT_STYLES.title,
       color: PALETTE.textMint,
     });
-    addCenteredText(
-      this,
-      130,
-      'Illustrative only — a real reconstruction averages thousands of particle images.',
-      { ...TEXT_STYLES.hint, align: 'center', wordWrap: { width: width - 200 } },
-    );
+    addCenteredText(this, 130, 'Just an illustration. Real ones average thousands of images.', {
+      ...TEXT_STYLES.hint,
+      align: 'center',
+      wordWrap: { width: width - 200 },
+    });
+    light(this, width / 2, height / 2 - 20, PALETTE.mint, 330, 0.35);
+    motes(this, { color: [PALETTE.mint, PALETTE.ice], count: 50 });
+    vignette(this, 0x020c16, 0.8);
     this.graphics = this.add.graphics();
     this.angle = 0;
 
@@ -91,7 +94,7 @@ export class ReconstructRevealScene extends Phaser.Scene {
     const { width, height } = this.scale;
     const cx = width / 2;
     const cy = height / 2 - 20;
-    const scale = 90;
+    const scale = 112;
     const projected = this.points.map((p) => {
       const cosA = Math.cos(this.angle);
       const sinA = Math.sin(this.angle);
@@ -106,12 +109,12 @@ export class ReconstructRevealScene extends Phaser.Scene {
       const pa = projected[a]!;
       const pb = projected[b]!;
       const alpha = Math.min(1, (pa.depth + pb.depth) / 2.6);
-      this.graphics.lineStyle(2, PALETTE.glacier, alpha);
+      this.graphics.lineStyle(5 * alpha, PALETTE.glacier, alpha);
       this.graphics.lineBetween(pa.x, pa.y, pb.x, pb.y);
     }
     for (const p of projected) {
       this.graphics.fillStyle(PALETTE.mint, Math.min(1, p.depth));
-      this.graphics.fillCircle(p.x, p.y, 4 * p.depth);
+      this.graphics.fillCircle(p.x, p.y, 9 * p.depth);
     }
   }
 }

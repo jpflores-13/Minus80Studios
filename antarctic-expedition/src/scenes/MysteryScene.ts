@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { underIce } from '../render/ocean';
 import { sound } from '../audio/Sound';
 import { PALETTE } from '../config/gameConfig';
 import { progress, resolveMystery } from '../config/progress';
@@ -29,6 +30,7 @@ export class MysteryScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.midnight).fadeIn(200);
+    underIce(this, 4, false);
     addCenteredText(this, 56, 'SCIENTIFIC MYSTERIES', TEXT_STYLES.title);
 
     this.body = this.add.text(width / 2 + 60, this.bodyTop, '', {

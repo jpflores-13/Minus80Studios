@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { underIce } from '../render/ocean';
 import { PALETTE } from '../config/gameConfig';
 import { progress } from '../config/progress';
 import { Menu } from '../ui/Menu';
@@ -13,6 +14,7 @@ export class MoreScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.midnight).fadeIn(200);
+    underIce(this, 4, false);
     addCenteredText(this, 100, 'MORE', TEXT_STYLES.title);
     new Menu(
       this,

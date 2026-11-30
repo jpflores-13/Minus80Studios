@@ -3,6 +3,8 @@ import { sound } from '../audio/Sound';
 import { PALETTE } from '../config/gameConfig';
 import { progress } from '../config/progress';
 import { CAMPAIGN } from '../content/campaign';
+import { animalTexture, underIce } from '../render/ocean';
+import { requestTutorial } from '../ui/Coach';
 import { Button } from '../ui/Button';
 import { Menu } from '../ui/Menu';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
@@ -15,23 +17,40 @@ export class TitleScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.midnight).fadeIn(300);
-    const g = this.add.graphics();
-    g.fillStyle(PALETTE.marine, 0.4);
-    g.fillRect(0, height - 160, width, 160);
-    for (let i = 0; i < 40; i++) {
-      g.fillStyle(PALETTE.ice, 0.08 + (i % 5) * 0.015);
-      g.fillCircle((i * 97) % width, (i * 53) % height, 1 + (i % 3));
+    underIce(this, 1);
+    const seal = this.add.image(-160, 520, animalTexture(this, 'leopardSeal')).setScale(1.5);
+    const penguin = this.add
+      .image(width + 120, 610, animalTexture(this, 'adeliePenguin'))
+      .setFlipX(true);
+    if (!progress().reducedEffects) {
+      this.tweens.add({ targets: seal, x: width + 260, duration: 26000, repeat: -1 });
+      this.tweens.add({
+        targets: seal,
+        y: 470,
+        duration: 3200,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+      this.tweens.add({ targets: penguin, x: -200, duration: 14000, repeat: -1, delay: 4000 });
+    } else {
+      seal.setX(220);
+      penguin.setX(1090);
     }
     // Always visible, not buried in MORE: a one-click way back to the rest of the studio.
-    new Button(this, 104, 34, 150, 34, '-80 STUDIOS', () => (window.location.href = '../'));
+    new Button(this, 122, 42, 200, 52, '-80 STUDIOS', () => (window.location.href = '../'));
     addCenteredText(this, 150, 'ANTARCTIC EXPEDITION', {
       ...TEXT_STYLES.display,
-      fontSize: '58px',
+      fontSize: '70px',
+      stroke: '#04141f',
+      strokeThickness: 12,
       color: PALETTE.textGold,
     });
     addCenteredText(this, 206, 'A research vessel in the Southern Ocean.', {
       ...TEXT_STYLES.hud,
-      color: PALETTE.textDim,
+      color: PALETTE.text,
+      stroke: '#04141f',
+      strokeThickness: 6,
     });
     const cleared = progress().campaignCleared;
     const campaignLabel = () =>
@@ -55,6 +74,13 @@ export class TitleScene extends Phaser.Scene {
           action: () => this.scene.start('Dive', { nextScale: 'drop' }),
         },
         { label: () => 'ONE DROP (ARCADE)', action: () => this.scene.start('ScaleSelect') },
+        {
+          label: () => 'HOW TO PLAY',
+          action: () => {
+            requestTutorial('dive');
+            this.scene.start('Dive', { nextScale: 'drop' });
+          },
+        },
         { label: () => 'MORE', action: () => this.scene.start('More') },
       ],
       width / 2,

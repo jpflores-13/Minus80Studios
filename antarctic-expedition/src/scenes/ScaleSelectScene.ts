@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { underIce } from '../render/ocean';
 import { SCALE_ORDER, SCALES } from '../content/organisms';
 import { PALETTE } from '../config/gameConfig';
 import { bestFor } from '../config/progress';
@@ -13,6 +14,7 @@ export class ScaleSelectScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.midnight).fadeIn(200);
+    underIce(this, 4, false);
     addCenteredText(this, 110, 'CHOOSE A SCALE', TEXT_STYLES.title);
     addCenteredText(
       this,

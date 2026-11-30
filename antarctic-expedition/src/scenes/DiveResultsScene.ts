@@ -2,8 +2,9 @@ import Phaser from 'phaser';
 import { sound } from '../audio/Sound';
 import { PALETTE } from '../config/gameConfig';
 import { clearExpedition } from '../config/progress';
-import { SCALES, type ScaleId } from '../content/organisms';
+import type { ScaleId } from '../content/organisms';
 import type { PhotoResult } from '../systems/dive';
+import { underIce } from '../render/ocean';
 import { Menu, type MenuItem } from '../ui/Menu';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 
@@ -26,40 +27,38 @@ export class DiveResultsScene extends Phaser.Scene {
   create(data: DiveResultsData): void {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.midnight).fadeIn(200);
+    underIce(this, 2);
 
     // Stacked off each block's measured height, not a guessed fixed offset — see
     // OneDropResultsScene for the same fix and why (the largeText accessibility setting scales
     // every font up, which could otherwise push a block into the one below it).
     let y = 100;
-    const titleText = this.add
-      .text(width / 2, y, 'EXPEDITION LOG', TEXT_STYLES.title)
-      .setOrigin(0.5, 0);
+    const titleText = this.add.text(width / 2, y, 'SURFACED!', TEXT_STYLES.title).setOrigin(0.5, 0);
     y += titleText.height + 14;
     const subtitle = this.add.text(width / 2, y, data.name, TEXT_STYLES.hint).setOrigin(0.5, 0);
     y += subtitle.height + 30;
 
     const lines = [
-      `Photos taken: ${data.photos.length}`,
-      `Species documented: ${data.speciesCount}`,
-      `Total photo score: ${data.totalScore}`,
-      `Wildlife disturbance events: ${data.disturbanceEvents}`,
-      data.sampleCollected
-        ? `Water sample collected — the ${SCALES[data.nextScale].name} is next.`
-        : 'No water sample collected this expedition.',
+      `📷 ${data.photos.length}     species ${data.speciesCount}     ${data.sampleCollected ? '💧 ✓' : '💧 –'}`,
+      `${data.totalScore}`,
     ];
     const statsText = this.add
-      .text(width / 2, y, lines.join('\n'), { ...TEXT_STYLES.body, align: 'center' })
+      .text(width / 2, y, lines.join('\n'), {
+        ...TEXT_STYLES.title,
+        align: 'center',
+        stroke: '#04141f',
+        strokeThickness: 8,
+      })
       .setOrigin(0.5, 0);
     y += statsText.height + 30;
 
     if (data.disturbanceEvents > 0) {
       const note = this.add
-        .text(
-          width / 2,
-          y,
-          'A fast, close approach startles wildlife and ruins the shot. Slow down near animals for the best photographs.',
-          { ...TEXT_STYLES.hint, align: 'center', wordWrap: { width: width - 200 } },
-        )
+        .text(width / 2, y, 'Slow down near animals. They bolt!', {
+          ...TEXT_STYLES.hint,
+          align: 'center',
+          wordWrap: { width: width - 200 },
+        })
         .setOrigin(0.5, 0);
       y += note.height + 20;
     }

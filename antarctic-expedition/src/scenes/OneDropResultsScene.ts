@@ -3,6 +3,7 @@ import { sound } from '../audio/Sound';
 import { PALETTE } from '../config/gameConfig';
 import { clearExpedition } from '../config/progress';
 import { SCALES, type ScaleId } from '../content/organisms';
+import { underIce } from '../render/ocean';
 import { Menu, type MenuItem } from '../ui/Menu';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 
@@ -27,6 +28,7 @@ export class OneDropResultsScene extends Phaser.Scene {
   create(data: ResultsData): void {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.midnight).fadeIn(200);
+    underIce(this, 3);
     const info = SCALES[data.scaleId];
 
     // Each block is stacked off the measured height of the one before it, not a guessed fixed
@@ -34,7 +36,7 @@ export class OneDropResultsScene extends Phaser.Scene {
     // longer title or stats block run into the block below it.
     let y = 110;
     const titleText = this.add
-      .text(width / 2, y, data.won ? 'SAMPLE DOCUMENTED' : 'TIME EXPIRED', {
+      .text(width / 2, y, data.won ? 'GOT IT!' : 'TIME’S UP', {
         ...TEXT_STYLES.title,
         color: data.won ? PALETTE.textMint : PALETTE.textCoral,
       })
@@ -54,11 +56,8 @@ export class OneDropResultsScene extends Phaser.Scene {
     y += starsText.height + 24;
 
     const lines = [
-      `Score: ${data.score}`,
-      `Documented: ${data.captured} / ${data.objective}`,
-      `Identification accuracy: ${Math.round(data.accuracy * 100)}%`,
-      `Uncertain particles documented honestly: ${data.unknownsDocumented}`,
-      `Best combo: x${data.bestCombo}`,
+      `${data.score}`,
+      `${data.captured} / ${data.objective}     ${Math.round(data.accuracy * 100)}%     ×${data.bestCombo}`,
     ];
     const statsText = this.add
       .text(width / 2, y, lines.join('\n'), { ...TEXT_STYLES.body, align: 'center' })
@@ -67,12 +66,11 @@ export class OneDropResultsScene extends Phaser.Scene {
 
     if (data.unknownsDocumented > 0) {
       const note = this.add
-        .text(
-          width / 2,
-          y,
-          'Marking something "unknown" instead of guessing is good science. It is never a mistake.',
-          { ...TEXT_STYLES.hint, align: 'center', wordWrap: { width: width - 200 } },
-        )
+        .text(width / 2, y, 'Saying “I don’t know” is good science.', {
+          ...TEXT_STYLES.hint,
+          align: 'center',
+          wordWrap: { width: width - 200 },
+        })
         .setOrigin(0.5, 0);
       y += note.height + 20;
     }

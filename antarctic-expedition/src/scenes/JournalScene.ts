@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { underIce } from '../render/ocean';
 import { PALETTE } from '../config/gameConfig';
 import { progress } from '../config/progress';
 import { CITATIONS } from '../content/science';
@@ -25,6 +26,7 @@ export class JournalScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.midnight).fadeIn(200);
+    underIce(this, 4, false);
     const journal = progress().journal;
     const discoveredCount = JOURNAL_ORDER.filter((id) => journal[id]?.discovered).length;
 
