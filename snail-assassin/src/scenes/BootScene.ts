@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { CHARACTERS } from '../characters';
 import type { CharacterConfig } from '../characters/types';
 import { PALETTE } from '../config/gameConfig';
-import { outlineTexture } from '../utils/outline';
+import { hiresTexture } from '../ui/hires';
 
 type Draw = (g: Phaser.GameObjects.Graphics) => void;
 
@@ -40,36 +40,12 @@ export class BootScene extends Phaser.Scene {
     this.makeTexture('octopus', 16, 16, drawOctopusThreat);
     this.makeTexture('shark', 20, 11, drawSharkThreat);
     this.makeTexture('orca', 30, 16, drawOrcaThreat);
-    this.makeTexture('px', 1, 1, (g) => {
-      g.fillStyle(0xffffff, 1);
-      g.fillRect(0, 0, 1, 1);
-    });
-    for (const key of [
-      ...CHARACTERS.map((c) => `player-${c.id}`),
-      'fish-0',
-      'fish-1',
-      'fish-2',
-      'snailprey-0',
-      'snailprey-1',
-      'snailprey-2',
-      'squidprey-0',
-      'squidprey-1',
-      'squidprey-2',
-      'octopus',
-      'shark',
-      'orca',
-    ]) {
-      outlineTexture(this, key);
-    }
     const { scene, data } = this.devStart();
     this.scene.start(scene, data);
   }
 
   private makeTexture(key: string, w: number, h: number, draw: Draw): void {
-    const g = this.add.graphics();
-    draw(g);
-    g.generateTexture(key, w, h);
-    g.destroy();
+    hiresTexture(this, key, w, h, draw);
   }
 
   // Dev shortcuts like ?scene=Hunt&char=catalyst. Production always starts at the splash.

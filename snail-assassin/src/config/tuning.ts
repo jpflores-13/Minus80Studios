@@ -197,9 +197,6 @@ export const TUNING = {
     bandWavelength: 180,
     timeFrequency: 0.15,
   },
-  marineSnow: {
-    count: 60,
-  },
 };
 
 export type Tuning = typeof TUNING;

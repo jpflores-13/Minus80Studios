@@ -5,7 +5,7 @@ export const GAME_WIDTH = 1280;
 export const GAME_HEIGHT = 720;
 
 /** Pixel-art scale: placeholder sprites are drawn tiny and enlarged with crisp nearest-neighbour filtering. */
-export const PIXEL = 4;
+export const PIXEL = 0.5; // sprites are drawn at 8x and shown at 4x
 
 /** Studio-wide placeholder palette. See docs/ART_DIRECTION.md. */
 export const PALETTE = {
@@ -53,7 +53,7 @@ export function createGameConfig(
     width: GAME_WIDTH,
     height: GAME_HEIGHT,
     backgroundColor: PALETTE.navy,
-    pixelArt: true,
+    antialias: true,
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,

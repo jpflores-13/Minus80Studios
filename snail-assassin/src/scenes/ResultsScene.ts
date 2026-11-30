@@ -3,7 +3,9 @@ import { getCharacter, preyNoun, preySpritePrefix } from '../characters';
 import { PALETTE, PIXEL } from '../config/gameConfig';
 import { settings } from '../config/settings';
 import { TUNING } from '../config/tuning';
-import { DID_YOU_KNOW, randomQuickFact, THREAT_DISCOVERY } from '../content/science';
+import { DID_YOU_KNOW, randomQuickFact } from '../content/science';
+import { Reef } from '../entities/Reef';
+import { burst } from '../ui/fx';
 import { Button } from '../ui/Button';
 import { announce } from '../ui/announce';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
@@ -27,20 +29,16 @@ export class ResultsScene extends Phaser.Scene {
     const c = getCharacter(data.characterId);
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.navy);
+    new Reef(this, 2026);
+    this.add.rectangle(0, 0, width, height, 0x031220, 0.62).setOrigin(0);
+    if (data.won)
+      burst(this, width / 2, height * 0.4, [c.palette.accent, 0xffffff, 0xffd36b], 60, {
+        speed: 460,
+        life: 1100,
+      });
     this.cameras.main.fadeIn(500);
 
-    addCenteredText(
-      this,
-      height * 0.16,
-      data.won ? 'HUNT COMPLETE' : 'THE REEF WINS THIS TIME',
-      TEXT_STYLES.title,
-    );
-    addCenteredText(
-      this,
-      height * 0.26,
-      data.won ? 'Nature does it better.' : 'Patience is a predator’s first weapon.',
-      TEXT_STYLES.warm,
-    );
+    addCenteredText(this, height * 0.16, data.won ? 'GOTCHA!' : 'THEY GOT AWAY', TEXT_STYLES.title);
 
     const spritePrefix = preySpritePrefix(c);
     this.add.image(width / 2, height * 0.4, `player-${c.id}`).setScale(PIXEL * 1.6);
@@ -58,47 +56,20 @@ export class ResultsScene extends Phaser.Scene {
     addCenteredText(
       this,
       height * 0.62,
-      [
-        `${c.name}  ·  ${c.species}`,
-        `${preyNoun(c, data.captured, true)} captured  ${data.captured}/${TUNING.hunt.objectiveCaptures}     Time  ${mins}:${secs}     ${c.resourceName} spent  ${Math.round(data.venomSpent)}`,
-      ].join('\n'),
-      { ...TEXT_STYLES.body, align: 'center', lineSpacing: 10 },
+      `${'●'.repeat(Math.min(data.captured, TUNING.hunt.objectiveCaptures))}${'○'.repeat(Math.max(0, TUNING.hunt.objectiveCaptures - data.captured))}     ${mins}:${secs}`,
+      { ...TEXT_STYLES.title, align: 'center' },
     );
 
     const seedBase = Math.floor(data.seconds * 1000) + data.captured;
     const fact = randomQuickFact(c.id, seedBase);
-    // Cipher's and Glaucus's results screens also surface a fact about their threat (see
-    // THREAT_DISCOVERY). The three snails don't get an equivalent fact about their octopus
-    // threat, because that threat is a marked gameplay invention, not real cited biology.
-    const threatInfo = THREAT_DISCOVERY[c.id];
-    const threatFact = threatInfo ? randomQuickFact(threatInfo.id, seedBase + 1) : null;
-    addCenteredText(
-      this,
-      height * (threatFact ? 0.7 : 0.72),
-      [
-        `${DID_YOU_KNOW} ${fact}`,
-        threatFact ? `AND ${threatInfo!.shortLabel}? ${threatFact}` : null,
-      ]
-        .filter((line): line is string => line !== null)
-        .join('\n\n'),
-      {
-        ...TEXT_STYLES.hint,
-        wordWrap: { width: width - 200 },
-        align: 'center',
-        lineSpacing: 10,
-      },
-    );
+    addCenteredText(this, height * 0.72, `${DID_YOU_KNOW} ${fact}`, {
+      ...TEXT_STYLES.body,
+      wordWrap: { width: width - 200 },
+      align: 'center',
+      lineSpacing: 10,
+    });
 
-    new Button(
-      this,
-      70,
-      36,
-      110,
-      40,
-      'HOME  [T]',
-      () => this.scene.start('Title'),
-      c.palette.accent,
-    );
+    new Button(this, 70, 44, 100, 60, '⌂', () => this.scene.start('Title'), c.palette.accent);
     const seen = settings().seenDiscovery.includes(c.id);
     announce(
       `${data.won ? 'Hunt complete. Nature does it better.' : 'The reef wins this time.'} ` +
@@ -110,7 +81,7 @@ export class ResultsScene extends Phaser.Scene {
     const toScience = () => this.scene.start('Discovery', { characterId: c.id, mode: 'ending' });
     const again = () => this.scene.start('Hunt', { characterId: c.id });
     const choose = () => this.scene.start('Select', { mode: 'hunt', characterId: c.id });
-    const y = height * 0.82;
+    const y = height * 0.86;
     if (data.won) {
       new Button(
         this,
@@ -118,33 +89,15 @@ export class ResultsScene extends Phaser.Scene {
         y,
         250,
         56,
-        seen ? 'THE SCIENCE  [ENTER]' : 'CONTINUE  [ENTER]',
+        seen ? 'THE SCIENCE' : 'CONTINUE',
         toScience,
         c.palette.accent,
       );
-      new Button(this, width / 2, y, 250, 56, 'HUNT AGAIN  [R]', again, c.palette.accent);
-      new Button(
-        this,
-        width / 2 + 270,
-        y,
-        250,
-        56,
-        'CHOOSE ASSASSIN  [C]',
-        choose,
-        c.palette.accent,
-      );
+      new Button(this, width / 2, y, 250, 56, 'HUNT AGAIN', again, c.palette.accent);
+      new Button(this, width / 2 + 270, y, 250, 56, 'CHOOSE ASSASSIN', choose, c.palette.accent);
     } else {
-      new Button(this, width / 2 - 140, y, 250, 56, 'TRY AGAIN  [ENTER]', again, c.palette.accent);
-      new Button(
-        this,
-        width / 2 + 140,
-        y,
-        250,
-        56,
-        'CHOOSE ASSASSIN  [C]',
-        choose,
-        c.palette.accent,
-      );
+      new Button(this, width / 2 - 140, y, 250, 56, 'TRY AGAIN', again, c.palette.accent);
+      new Button(this, width / 2 + 140, y, 250, 56, 'CHOOSE ASSASSIN', choose, c.palette.accent);
     }
 
     // Auto-continue into the science reveal on a first win (skippable there).

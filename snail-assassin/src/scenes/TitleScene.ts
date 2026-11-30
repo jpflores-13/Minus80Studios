@@ -6,6 +6,7 @@ import { PIXEL } from '../config/gameConfig';
 import { CHARACTERS } from '../characters';
 import { Reef } from '../entities/Reef';
 import { announce } from '../ui/announce';
+import { requestTutorial } from '../ui/Coach';
 import { Button } from '../ui/Button';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 
@@ -27,11 +28,11 @@ export class TitleScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     this.reef = new Reef(this, 2026);
-    this.add.rectangle(0, 0, width, height, 0x06192b, 0.74).setOrigin(0);
+    this.add.rectangle(0, 0, width, height, 0x06192b, 0.5).setOrigin(0);
     this.cameras.main.fadeIn(900);
 
     // Always visible, not just a menu item near the bottom: a one-click way back to the studio.
-    new Button(this, 104, 34, 150, 34, '-80 STUDIOS', () => (window.location.href = '../'));
+    new Button(this, 122, 42, 200, 52, '-80 STUDIOS', () => (window.location.href = '../'));
 
     const title = addCenteredText(
       this,
@@ -42,7 +43,7 @@ export class TitleScene extends Phaser.Scene {
     const tag = addCenteredText(
       this,
       height * 0.33,
-      'Nature’s slowest assassins. Evolution’s most sophisticated arsenal.',
+      'Slow. Silent. Deadly.',
       TEXT_STYLES.warm,
     ).setAlpha(0);
     this.tweens.add({ targets: title, alpha: 1, y: '-=10', duration: 1200, ease: 'Sine.easeOut' });
@@ -50,7 +51,7 @@ export class TitleScene extends Phaser.Scene {
 
     CHARACTERS.forEach((c, i) => {
       const snail = this.add
-        .image(width / 2 + (i - (CHARACTERS.length - 1) / 2) * 140, height * 0.46, `player-${c.id}`)
+        .image(width / 2 + (i - (CHARACTERS.length - 1) / 2) * 140, height * 0.45, `player-${c.id}`)
         .setScale(PIXEL * 1.3)
         .setAlpha(0);
       this.tweens.add({ targets: snail, alpha: 1, duration: 800, delay: 900 + i * 200 });
@@ -68,6 +69,13 @@ export class TitleScene extends Phaser.Scene {
 
     const menu: MenuItem[] = [
       { label: () => 'HUNT', action: () => this.go('Select', { mode: 'hunt' }) },
+      {
+        label: () => 'HOW TO PLAY',
+        action: () => {
+          requestTutorial('hunt-atlas');
+          this.go('Hunt', { characterId: 'atlas' });
+        },
+      },
       { label: () => 'DID YOU KNOW?', action: () => this.go('Select', { mode: 'science' }) },
       { label: () => 'SETTINGS & ACCESSIBILITY', action: () => this.go('Settings', {}) },
       ...(this.sys.game.device.fullscreen.available
@@ -78,26 +86,19 @@ export class TitleScene extends Phaser.Scene {
             },
           ]
         : []),
-      { label: () => 'MORE -80 STUDIOS GAMES', action: () => (window.location.href = '../') },
     ];
     this.items = menu.map((item, i) => {
-      const text = addCenteredText(
-        this,
-        height * 0.6 + i * 46,
-        '',
-        TEXT_STYLES.body,
-      ).setInteractive({ useHandCursor: true });
+      const text = addCenteredText(this, height * 0.58 + i * 56, '', {
+        ...TEXT_STYLES.body,
+        fontSize: '30px',
+        fontStyle: 'bold',
+        padding: { x: 30, y: 9 },
+      }).setInteractive({ useHandCursor: true });
       text.on('pointerover', () => this.select(i));
       text.on('pointerup', () => this.activate());
       return { item, text };
     });
     this.select(0);
-    addCenteredText(
-      this,
-      height * 0.95,
-      '↑ ↓ choose · ENTER select   ·   A Minus 80 Studios game',
-      TEXT_STYLES.hint,
-    );
 
     const kb = this.input.keyboard;
     kb?.on('keydown-UP', () => this.select(this.index - 1));

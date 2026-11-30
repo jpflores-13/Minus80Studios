@@ -13,6 +13,7 @@ import {
   THREAT_DISCOVERY,
 } from '../content/science';
 import { announce } from '../ui/announce';
+import { lightShafts, motes } from '../ui/fx';
 import { Button } from '../ui/Button';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 
@@ -38,6 +39,7 @@ export class DiscoveryScene extends Phaser.Scene {
   private character!: CharacterConfig;
   private steps: Step[] = [];
   private step = 0;
+  private expanded = false;
   private layer!: Phaser.GameObjects.Container;
   private buttons: Button[] = [];
   private autoTimer: Phaser.Time.TimerEvent | undefined;
@@ -52,14 +54,10 @@ export class DiscoveryScene extends Phaser.Scene {
     this.step = 0;
     this.buttons = [];
     this.cameras.main.setBackgroundColor(0x02070c);
+    lightShafts(this, this.character.palette.accent, 5, 0.1);
+    motes(this, { color: this.character.palette.accent, count: 36 });
     this.layer = this.add.container(0, 0);
-    const seen = settings().seenDiscovery.includes(this.character.id);
-    addCenteredText(
-      this,
-      this.scale.height - 22,
-      seen ? 'ESC skip · SPACE next' : 'SPACE / click next · ESC skip',
-      TEXT_STYLES.hint,
-    )
+    addCenteredText(this, this.scale.height - 22, '▸', TEXT_STYLES.hint)
       .setDepth(300)
       .setAlpha(0.7);
 
@@ -85,6 +83,27 @@ export class DiscoveryScene extends Phaser.Scene {
     this.show(0);
   }
 
+  /** The key sentence first; the rest is behind LEARN MORE. */
+  private bodyText(y: number, full: string, style: Phaser.Types.GameObjects.Text.TextStyle): void {
+    const first = /^.*?[.!?](?=\s|$)/s.exec(full)?.[0] ?? full;
+    this.text(y, this.expanded ? full : first, style);
+    if (this.expanded || first === full) return;
+    this.buttons.push(
+      new Button(
+        this,
+        this.scale.width / 2,
+        this.scale.height * 0.76,
+        240,
+        60,
+        'LEARN MORE',
+        () => {
+          this.expanded = true;
+          this.show(this.step, true);
+        },
+      ),
+    );
+  }
+
   private announceStep(step: Step): void {
     const texts = this.layer.list
       .filter((o): o is Phaser.GameObjects.Text => o instanceof Phaser.GameObjects.Text)
@@ -101,7 +120,8 @@ export class DiscoveryScene extends Phaser.Scene {
     if (this.step < this.steps.length - 1) this.show(this.step + 1);
   }
 
-  private show(i: number): void {
+  private show(i: number, keep = false): void {
+    if (!keep) this.expanded = false;
     this.step = i;
     this.layer.removeAll(true);
     this.buttons.forEach((b) => b.destroy());
@@ -126,7 +146,7 @@ export class DiscoveryScene extends Phaser.Scene {
       more: 0,
     };
     // Relaxed mode: no auto-advance; move on with Space or a tap.
-    if (holds[step] > 0 && !settings().relaxed)
+    if (holds[step] > 0 && !settings().relaxed && !this.expanded && this.buttons.length === 0)
       this.autoTimer = this.time.delayedCall(holds[step], () => this.next());
   }
 
@@ -185,14 +205,14 @@ export class DiscoveryScene extends Phaser.Scene {
       fontSize: '40px',
       color: c.palette.ui,
     });
-    this.text(height * 0.42, d.text, {
+    this.bodyText(height * 0.42, d.text, {
       ...TEXT_STYLES.body,
-      fontSize: '27px',
+      fontSize: this.expanded ? '27px' : '38px',
       align: 'center',
       lineSpacing: 10,
       wordWrap: { width: width * 0.68 },
     });
-    if (c.id === 'atlas') this.atlasAnimation(height * 0.7);
+    if (c.id === 'atlas' && this.expanded) this.atlasAnimation(height * 0.7);
     this.text(height * 0.86, REVIEW_STATUS, TEXT_STYLES.hint);
   }
 
@@ -208,9 +228,9 @@ export class DiscoveryScene extends Phaser.Scene {
       fontSize: '36px',
       color: '#9fc0c8',
     });
-    this.text(height * 0.42, d.text, {
+    this.bodyText(height * 0.42, d.text, {
       ...TEXT_STYLES.body,
-      fontSize: '27px',
+      fontSize: this.expanded ? '27px' : '38px',
       align: 'center',
       lineSpacing: 10,
       wordWrap: { width: width * 0.68 },

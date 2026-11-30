@@ -13,6 +13,8 @@ import { createHunt, isCatchable, stepHunt, type HuntEvent, type HuntState } fro
 import { Button } from '../ui/Button';
 import { announce } from '../ui/announce';
 import { Hud } from '../ui/Hud';
+import { shouldPlayTutorial, startCoach } from '../ui/Coach';
+import { burst, fxBudget, glowTexture, light, ring, shake } from '../ui/fx';
 import { TEXT_STYLES } from '../ui/text';
 
 export interface HuntSceneData {
@@ -56,6 +58,8 @@ export class HuntScene extends Phaser.Scene {
   }[] = [];
   private helpCard!: Phaser.GameObjects.Text;
   private tutorial: { primary: boolean; secondary: boolean; capture: boolean } | null = null;
+  private shadows: Phaser.GameObjects.Image[] = [];
+  private aura!: Phaser.GameObjects.Image;
   private ended = false;
   private pitch = 1;
 
@@ -77,9 +81,7 @@ export class HuntScene extends Phaser.Scene {
     this.flashes = [];
     this.fishSprites.clear();
     this.fishIcons.clear();
-    this.tutorial = settings().tutorialDone.includes(this.character.id)
-      ? null
-      : { primary: false, secondary: false, capture: false };
+    this.tutorial = null;
 
     this.reef = new Reef(this, 2026);
     this.fx = this.add.graphics().setDepth(5);
@@ -97,6 +99,15 @@ export class HuntScene extends Phaser.Scene {
         this.add.text(f.pos.x, f.pos.y, '', TEXT_STYLES.small).setOrigin(0.5).setDepth(12),
       );
     }
+    this.shadows = [null, ...this.state.fish].map((f) =>
+      this.add
+        .image(0, 0, glowTexture(this))
+        .setTint(0x1a1206)
+        .setDisplaySize(f ? 44 : 84, f ? 22 : 44)
+        .setAlpha(0.55)
+        .setDepth(4),
+    );
+    this.aura = light(this, 0, 0, this.character.palette.accent, 110, 0.4).setDepth(4);
     this.snail = this.add
       .image(this.state.snail.pos.x, this.state.snail.pos.y, `player-${this.character.id}`)
       .setScale(PIXEL)
@@ -104,21 +115,21 @@ export class HuntScene extends Phaser.Scene {
 
     new Button(
       this,
-      this.scale.width - 130,
-      30,
+      this.scale.width - 60,
+      42,
       90,
-      36,
-      'HOME',
+      60,
+      '⌂',
       () => this.scene.start('Title'),
       this.character.palette.accent,
     );
     new Button(
       this,
-      this.scale.width - 230,
-      30,
+      this.scale.width - 162,
+      42,
       90,
-      36,
-      'PAUSE',
+      60,
+      'II',
       () => this.pauseHunt(),
       this.character.palette.accent,
     );
@@ -154,7 +165,7 @@ export class HuntScene extends Phaser.Scene {
       .setDepth(110)
       .setBackgroundColor('#06192be6')
       .setPadding(16, 12, 16, 12);
-    this.time.delayedCall(14000, () => this.helpCard.setVisible(false));
+    this.helpCard.setVisible(false);
     announce(
       `Hunt started as ${this.character.name}. Capture ${TUNING.hunt.objectiveCaptures} ` +
         `${preyNoun(this.character, TUNING.hunt.objectiveCaptures)}. ${this.helpText()}`,
@@ -166,6 +177,7 @@ export class HuntScene extends Phaser.Scene {
       if (!mapped.includes(key)) kb?.on(`keydown-${key}`, fn);
     };
     kb?.on(`keydown-${settings().keys.pause}`, () => this.pauseHunt());
+    bind('P', () => this.pauseHunt());
     bind('R', () => this.scene.restart({ characterId: this.character.id }));
     bind('H', () => {
       this.helpCard.setVisible(!this.helpCard.visible);
@@ -181,11 +193,75 @@ export class HuntScene extends Phaser.Scene {
     sound.startAmbience();
     this.cameras.main.fadeIn(500);
 
+    this.maybeTutorial();
     if (import.meta.env.DEV) {
       void import('../debug/DebugPanel').then(({ DebugPanel }) =>
         DebugPanel.attach(this, () => this.state),
       );
     }
+  }
+
+  /** First hunt with each animal: no timer, no danger, full venom until it is learned. */
+  private maybeTutorial(): void {
+    const id = `hunt-${this.character.id}`;
+    if (!shouldPlayTutorial(id)) return;
+    const s = this.state;
+    const done = { primary: false, secondary: false, capture: false };
+    this.tutorial = done;
+    const wasRelaxed = s.options.relaxed;
+    s.options.relaxed = true;
+    const start = { ...s.snail.pos };
+    const { width, height } = this.scale;
+    const spots = {
+      primary: { x: width - 130, y: height - 335 },
+      secondary: { x: width - 230, y: height - 125 },
+      capture: { x: width - 85, y: height - 185 },
+    };
+    const aim = (slot: 'primary' | 'secondary' | 'capture') => () => {
+      if (this.touch) return { ...spots[slot], r: 72, screen: true };
+      const live = s.fish.filter((f) => f.mode !== 'captured');
+      const f = live.sort(
+        (a, b) =>
+          Math.hypot(a.pos.x - s.snail.pos.x, a.pos.y - s.snail.pos.y) -
+          Math.hypot(b.pos.x - s.snail.pos.x, b.pos.y - s.snail.pos.y),
+      )[0];
+      return f ? { x: f.pos.x, y: f.pos.y, r: 34 } : null;
+    };
+    const step = (slot: 'primary' | 'secondary' | 'capture', verb: string) => ({
+      text: {
+        keys: `${verb} Press ${slotKeys()[slot]}`,
+        touch: `${verb} Tap ${this.character.abilities[slot].label}`,
+      },
+      target: aim(slot),
+      done: () => done[slot],
+    });
+    startCoach(this, {
+      id,
+      edge: 'top',
+      offset: 150,
+      skipAt: { x: width - 226, y: 14 },
+      steps: [
+        {
+          text: { keys: 'WASD or arrows to move', touch: 'Drag MOVE' },
+          target: () =>
+            this.touch
+              ? { x: 130, y: height - 150, r: 90, screen: true }
+              : { x: s.snail.pos.x, y: s.snail.pos.y, r: 40 },
+          done: () => Math.hypot(s.snail.pos.x - start.x, s.snail.pos.y - start.y) > 40,
+        },
+        step('primary', 'Get close.'),
+        step('secondary', 'Now'),
+        step('capture', 'Weak? Grab it!'),
+      ],
+      onEnd: () => {
+        this.tutorial = null;
+        markOnce('tutorialDone', this.character.id);
+        s.options.relaxed = wasRelaxed;
+        s.time = 0;
+        this.threatSprites.forEach((t) => t.setVisible(!wasRelaxed));
+        if (!wasRelaxed) this.hud.say(`Now watch for the ${threatNoun(this.character)}!`, 2500);
+      },
+    });
   }
 
   override update(time: number, deltaMs: number): void {
@@ -195,6 +271,10 @@ export class HuntScene extends Phaser.Scene {
     const keyboard = this.controls.read();
     const raw = this.touch ? this.touch.apply(keyboard) : keyboard;
     const input = settings().assist ? applyAssist(this.state, raw) : raw;
+    if (this.tutorial) {
+      this.state.venom.reserve = this.state.venom.max;
+      this.threatSprites.forEach((t) => t.setVisible(false));
+    }
     const before = this.state.captured;
     const events = stepHunt(this.state, input, dt);
     if (this.state.captured > before) {
@@ -206,31 +286,15 @@ export class HuntScene extends Phaser.Scene {
     for (const e of events) this.react(e);
     this.reef.update(time, dt);
     this.draw(time);
-    this.hud.update(this.state, this.tutorial);
+    this.hud.update(this.state, this.touch !== null);
   }
 
   private helpText(): string {
     const c = this.character;
     const lines = (['primary', 'secondary', 'capture'] as const).map(
-      (slot, i) =>
-        `${i + 1}  [${slotKeys()[slot]}] ${c.abilities[slot].label}: ${c.abilities[slot].blurb}`,
+      (slot) => `${slotKeys()[slot]}   ${c.abilities[slot].label}`,
     );
-    return [
-      `${c.name} · ${c.title}   Signature combo: ${c.combo}`,
-      ...lines,
-      `Watch out for the ${threatNoun(c)}: it spots you when you move. Hold still to hide.`,
-      this.touch
-        ? 'Touch: use MOVE (bottom left) or press and hold on the reef to crawl there · quick tap to aim · buttons on the right'
-        : `Move ${['up', 'left', 'down', 'right'].map((a) => keyLabel(settings().keys[a as 'up'])).join('')} / arrows · aim with the mouse · Pause ${keyLabel(settings().keys.pause)} · Restart R · Help H · Mute M`,
-      settings().relaxed
-        ? `Relaxed mode: no timer, and the ${threatNoun(this.character)} won’t grab you.`
-        : '',
-      settings().assist
-        ? 'Assist is on: abilities aim themselves and capture happens on its own.'
-        : '',
-    ]
-      .filter(Boolean)
-      .join('\n');
+    return [c.combo, ...lines, `Hold still to hide from the ${threatNoun(c)}`].join('\n');
   }
 
   private sfx(name: SfxName): void {
@@ -240,11 +304,6 @@ export class HuntScene extends Phaser.Scene {
   private tick(step: 'primary' | 'secondary' | 'capture'): void {
     if (!this.tutorial || this.tutorial[step]) return;
     this.tutorial[step] = true;
-    if (this.tutorial.primary && this.tutorial.secondary && this.tutorial.capture) {
-      markOnce('tutorialDone', this.character.id);
-      this.hud.say('Tutorial complete. Now finish the hunt!', 2500);
-      this.time.delayedCall(2500, () => (this.tutorial = null));
-    }
   }
 
   /** Which slot (primary/secondary/capture) holds an ability of this kind, for this character.
@@ -281,12 +340,14 @@ export class HuntScene extends Phaser.Scene {
         this.helpCard.setVisible(false);
         this.flashes.push({ from: e.from, to: e.to, until: now + 180, hit: true });
         this.sfx('strike');
+        burst(this, e.to.x, e.to.y, [0xffe9a8, 0xffffff], 18, { speed: 220 });
+        shake(this, 90, 0.004);
         this.tick(this.slotOfKind('strike') ?? 'primary');
         break;
       case 'strike-miss':
         this.flashes.push({ from: e.from, to: e.to, until: now + 180, hit: false });
         this.sfx('miss');
-        this.hud.say('Missed! The school is startled.');
+        this.hud.say('Missed!');
         break;
       case 'lock':
         this.sfx('lock');
@@ -297,16 +358,13 @@ export class HuntScene extends Phaser.Scene {
         break;
       case 'tether-broken':
         this.sfx('snap');
-        this.hud.say(
-          `The ${preyNoun(this.character, 1)} recovered and broke free. ` +
-            `Try ${this.character.abilities.secondary.label} first.`,
-        );
+        this.hud.say(`Broke free! Try ${this.character.abilities.secondary.label}`);
         break;
       case 'camouflage-on':
         this.helpCard.setVisible(false);
         this.sfx('cloud');
         this.tick(this.slotOfKind('camouflage') ?? 'primary');
-        this.hud.say('Camouflaged — the shark barely notices you now.');
+        this.hud.say('Hidden!');
         break;
       case 'camouflage-off':
         break;
@@ -317,14 +375,14 @@ export class HuntScene extends Phaser.Scene {
         break;
       case 'pursuit-miss':
         this.sfx('miss');
-        this.hud.say('No squid in range to chase.');
+        this.hud.say('Too far');
         break;
       case 'pursuit-catch':
         this.sfx('lock');
         break;
       case 'pursuit-lost':
         this.sfx('snap');
-        this.hud.say(`The ${preyNoun(this.character, 1)} outran you. Try Burst next time.`);
+        this.hud.say('It got away! Try Burst');
         break;
       case 'burst':
         this.sfx('reel');
@@ -332,6 +390,10 @@ export class HuntScene extends Phaser.Scene {
         break;
       case 'capture':
         if (!settings().reducedEffects) this.cameras.main.shake(120, 0.002);
+        ring(this, this.snail.x, this.snail.y, this.character.palette.accent, 90);
+        burst(this, this.snail.x, this.snail.y, [this.character.palette.accent, 0xffffff], 34, {
+          speed: 260,
+        });
         for (const id of e.fishIds) {
           const sprite = this.fishSprites.get(id);
           if (sprite)
@@ -354,34 +416,28 @@ export class HuntScene extends Phaser.Scene {
         break;
       case 'capture-miss':
         this.sfx('denied');
-        this.hud.say(
-          `Nothing catchable in reach. Weaken ${preyNoun(this.character, 2)} first ` +
-            `(${this.character.combo}).`,
-        );
+        this.hud.say('Weaken it first');
         break;
       case 'denied':
         this.sfx('denied');
         this.hud.say(
           e.reason === 'cooldown'
-            ? 'Still recovering…'
+            ? 'Not yet'
             : e.reason === 'no-venom'
-              ? `Not enough ${this.character.resourceName.toLowerCase()}`
-              : `${this.tetherAbilityLabel()} a ${preyNoun(this.character, 1)} first`,
+              ? `Low ${this.character.resourceName.toLowerCase()}`
+              : `${this.tetherAbilityLabel()} first`,
         );
         break;
       case 'predator-chase':
         if (this.state.options.relaxed) break;
         this.sfx('warn');
-        this.hud.say(`A ${threatNoun(this.character)} spotted you! Hold still or get away.`, 2500);
+        this.hud.say('Spotted! Freeze or flee!', 2500);
         break;
       case 'grabbed':
         this.sfx('grab');
-        if (!settings().reducedEffects) this.cameras.main.shake(250, 0.006);
-        this.hud.say(
-          `Grabbed by the ${threatNoun(this.character)}! Stunned, and you lost some ` +
-            `${this.character.resourceName.toLowerCase()}.`,
-          2500,
-        );
+        shake(this, 280, 0.01);
+        this.cameras.main.flash(fxBudget() > 0 ? 160 : 0, 120, 10, 20);
+        this.hud.say('Grabbed!', 2500);
         break;
       case 'won':
       case 'lost':
@@ -399,6 +455,13 @@ export class HuntScene extends Phaser.Scene {
     const s = this.state;
     const reduced = settings().reducedEffects;
     this.snail.setPosition(s.snail.pos.x, s.snail.pos.y).setRotation(s.snail.heading);
+    this.aura.setPosition(s.snail.pos.x, s.snail.pos.y).setAlpha(s.camouflage > 0 ? 0.1 : 0.4);
+    this.shadows.forEach((img, i) => {
+      const owner = i === 0 ? this.snail : this.fishSprites.get(s.fish[i - 1]!.id);
+      const gone = i > 0 && s.fish[i - 1]!.mode === 'captured';
+      img.setVisible(!!owner && !gone);
+      if (owner) img.setPosition(owner.x + 5, owner.y + (i === 0 ? 9 : 14));
+    });
     this.snail.setAlpha(
       s.snail.stunned > 0 && Math.floor(time / 120) % 2 === 0 ? 0.4 : s.camouflage > 0 ? 0.5 : 1,
     );

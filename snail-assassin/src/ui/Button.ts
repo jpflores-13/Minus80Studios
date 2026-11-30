@@ -20,11 +20,18 @@ export class Button {
   ) {
     this.bg = scene.add
       .rectangle(x, y, w, h, 0x06192b, 0.85)
-      .setStrokeStyle(2, accent)
+      .setStrokeStyle(3, accent)
+      .setRounded(Math.min(16, h / 2.6))
       .setDepth(200)
       .setInteractive({ useHandCursor: true });
     this.label = scene.add
-      .text(x, y, text, { ...TEXT_STYLES.small, align: 'center', wordWrap: { width: w - 16 } })
+      .text(x, y, text, {
+        ...TEXT_STYLES.small,
+        fontSize: '20px',
+        fontStyle: 'bold',
+        align: 'center',
+        wordWrap: { width: w - 16 },
+      })
       .setOrigin(0.5)
       .setDepth(201);
     this.bg.on('pointerover', () => this.bg.setFillStyle(accent, 0.25));

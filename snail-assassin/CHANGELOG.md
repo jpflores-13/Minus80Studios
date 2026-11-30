@@ -4,6 +4,14 @@ All notable changes to this project. Format loosely follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Changed (2026-11-30, after playtesting)
+
+- A playable tutorial for each hunter (no timer, no danger, always skippable; HOW TO PLAY replays
+  it). Replaces the help card and checklist.
+- Far less text in the HUD, character cards, results and discovery (LEARN MORE keeps the detail).
+- Repainted reef: caustic light, coral gardens, swaying seagrass. Sprites redrawn at 8x.
+- Quick key presses no longer skip menu rows. P also pauses.
+
 ### Fixed
 
 - The ability HUD, cost text, and a couple of lines of flavor text said "venom" for every

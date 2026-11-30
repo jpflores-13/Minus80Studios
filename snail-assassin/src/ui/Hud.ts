@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { preyNoun } from '../characters';
 import type { CharacterConfig } from '../characters/types';
 import { TUNING } from '../config/tuning';
 import type { HuntState } from '../systems/hunt';
@@ -15,8 +14,6 @@ const SLOTS: { slot: AbilitySlot; key: () => string }[] = [
   { slot: 'capture', key: () => label(settings().keys.capture) },
 ];
 
-type Tutorial = { primary: boolean; secondary: boolean; capture: boolean } | null;
-
 // Hunt HUD: objective, timer, venom, ability status and the first-hunt checklist.
 export class Hud {
   private readonly objective: Phaser.GameObjects.Text;
@@ -24,7 +21,6 @@ export class Hud {
   private readonly venomBar: Phaser.GameObjects.Rectangle;
   private readonly venomLabel: Phaser.GameObjects.Text;
   private readonly abilityTexts: Phaser.GameObjects.Text[] = [];
-  private readonly checklist: Phaser.GameObjects.Text;
   private readonly toast: Phaser.GameObjects.Text;
   private toastUntil = 0;
 
@@ -34,16 +30,13 @@ export class Hud {
   ) {
     const { width, height } = scene.scale;
     const depth = 100;
-    this.objective = scene.add.text(20, 16, '', TEXT_STYLES.hud).setDepth(depth);
-    this.timer = scene.add
-      .text(width - 20, 16, '', TEXT_STYLES.hud)
-      .setOrigin(1, 0)
+    this.objective = scene.add
+      .text(24, 12, '', { ...TEXT_STYLES.hud, fontSize: '44px' })
       .setDepth(depth);
-    this.checklist = scene.add
-      .text(20, 52, '', { ...TEXT_STYLES.small, lineSpacing: 4 })
-      .setDepth(depth)
-      .setBackgroundColor('#06192bcc')
-      .setPadding(10, 6, 10, 6);
+    this.timer = scene.add
+      .text(width / 2, 14, '', { ...TEXT_STYLES.hud, fontSize: '32px' })
+      .setOrigin(0.5, 0)
+      .setDepth(depth);
 
     // Large text needs more room at the bottom.
     const lift = settings().largeText ? 26 : 0;
@@ -65,31 +58,34 @@ export class Hud {
         scene.add
           .text(width / 2 + (i - 1) * 230, height - 84 - lift, '', {
             ...TEXT_STYLES.small,
+            fontStyle: 'bold',
             align: 'center',
           })
           .setDepth(depth)
           .setBackgroundColor('#06192bcc')
           .setPadding(10, 6, 10, 6)
           .setOrigin(0.5, 0)
-          .setFixedSize(220, 0),
+          .setFixedSize(222, 0),
       );
     });
     this.toast = scene.add
-      .text(width / 2, height - 150, '', TEXT_STYLES.body)
+      .text(width / 2, height - 170, '', {
+        ...TEXT_STYLES.body,
+        fontSize: '34px',
+        fontStyle: 'bold',
+      })
       .setOrigin(0.5)
       .setDepth(depth);
   }
 
-  update(state: HuntState, tutorial: Tutorial): void {
+  update(state: HuntState, touch: boolean): void {
     const target = TUNING.hunt.objectiveCaptures;
     const pips =
       '●'.repeat(Math.min(state.captured, target)) +
       '○'.repeat(Math.max(0, target - state.captured));
-    this.objective.setText(
-      `${this.character.name}   OBJECTIVE  Capture ${target} ${preyNoun(this.character, target)}   ${pips}  ${state.captured}/${target}`,
-    );
+    this.objective.setText(`${pips.split('').join(' ')}`);
     if (state.options.relaxed) {
-      this.timer.setText('no time limit');
+      this.timer.setText('∞');
     } else {
       const left = Math.max(0, TUNING.hunt.timeLimitSeconds - state.time);
       this.timer.setText(
@@ -100,7 +96,7 @@ export class Hud {
     const v = state.venom;
     const resource = this.character.resourceName;
     this.venomBar.width = 400 * (v.reserve / v.max);
-    this.venomLabel.setText(`${resource.toUpperCase()} ${Math.floor(v.reserve)}/${v.max}`);
+    this.venomLabel.setText(resource.toUpperCase());
 
     SLOTS.forEach(({ slot, key }, i) => {
       const a = this.character.abilities[slot];
@@ -130,26 +126,10 @@ export class Hud {
                   ? 'REELING…'
                   : 'READY';
       const t = this.abilityTexts[i];
-      t?.setText(
-        `[${key()}] ${a.label}\n${a.cost > 0 ? `${a.cost} ${resource.toLowerCase()}` : 'free'}\n${status}`,
-      );
+      t?.setText(`${key()}  ${a.label}${status === 'READY' ? '' : `\n${status}`}`);
+      t?.setVisible(!touch);
       t?.setAlpha(status === 'READY' ? 1 : 0.55);
     });
-
-    if (tutorial) {
-      const step = (done: boolean, s: AbilitySlot, verb: string) =>
-        `${done ? '☑' : '☐'} ${verb} [${SLOTS.find((x) => x.slot === s)?.key()}] ${this.character.abilities[s].label}`;
-      this.checklist
-        .setText(
-          [
-            'TUTORIAL',
-            step(tutorial.primary, 'primary', 'Use'),
-            step(tutorial.secondary, 'secondary', 'Follow with'),
-            step(tutorial.capture, 'capture', 'Capture with'),
-          ].join('\n'),
-        )
-        .setVisible(true);
-    } else this.checklist.setVisible(false);
 
     if (this.scene.time.now > this.toastUntil) this.toast.setText('');
   }

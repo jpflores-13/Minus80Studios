@@ -4,6 +4,8 @@ import { CHARACTERS } from '../characters';
 import type { Attributes, CharacterConfig } from '../characters/types';
 import { PIXEL } from '../config/gameConfig';
 import { settings } from '../config/settings';
+import { Reef } from '../entities/Reef';
+import { light } from '../ui/fx';
 import { Button } from '../ui/Button';
 import { announce } from '../ui/announce';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
@@ -55,6 +57,8 @@ export class SelectScene extends Phaser.Scene {
     this.fitScale = [];
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(0x040f1a);
+    new Reef(this, 2026);
+    this.add.rectangle(0, 0, width, height, 0x031220, 0.6).setOrigin(0);
     this.cameras.main.fadeIn(400);
 
     addCenteredText(
@@ -63,14 +67,8 @@ export class SelectScene extends Phaser.Scene {
       this.mode === 'hunt' ? 'CHOOSE YOUR ASSASSIN' : 'DID YOU KNOW?',
       TEXT_STYLES.title,
     );
-    addCenteredText(
-      this,
-      height - 26,
-      `← → or 1–${CHARACTERS.length} choose · ENTER ${this.mode === 'hunt' ? 'hunt' : 'view'} · ESC back`,
-      TEXT_STYLES.hint,
-    );
 
-    new Button(this, 70, height - 26, 110, 36, 'HOME', () => this.scene.start('Title'));
+    new Button(this, 84, 44, 130, 60, '⌂', () => this.scene.start('Title'));
     CHARACTERS.forEach((c, i) => {
       const x = width / 2 + (i - this.index) * this.cardSpacing;
       const card = this.buildCard(c, x, 74, this.cardW);
@@ -127,78 +125,36 @@ export class SelectScene extends Phaser.Scene {
       .setOrigin(0.5, 0);
     y += name.height + 2;
     const sub = this.add
-      .text(0, y, `${c.title}  ·  ${c.species}`, { ...TEXT_STYLES.small, fontStyle: 'italic' })
+      .text(0, y, c.title, { ...TEXT_STYLES.body, color: '#f3d9a4' })
       .setOrigin(0.5, 0);
-    y += sub.height + 8;
-    const tagline = this.add
-      .text(0, y, `“${c.tagline}”`, {
-        ...TEXT_STYLES.small,
-        color: '#f3d9a4',
-        align: 'center',
-        ...wrap,
-      })
-      .setOrigin(0.5, 0);
-    y += tagline.height + 12;
-
-    const rest: Phaser.GameObjects.Text[] = [];
-    if (settings().largeText) {
-      // Compact card for large text: names only. Full ability text is read aloud and on the hunt's help card.
-      const compact = txt(
+    y += sub.height + 18;
+    const abilities = this.add
+      .text(
+        0,
         y,
-        [
-          ...(Object.keys(KEYS) as (keyof typeof KEYS)[]).map(
-            (slot) => `[${KEYS[slot]}] ${c.abilities[slot].label}`,
-          ),
-          '',
-          `+ ${c.strengths.join(', ')}`,
-          `− ${c.weaknesses.join(', ')}`,
-        ].join('\n'),
-        { ...TEXT_STYLES.small, fontSize: '15px', lineSpacing: 4 },
-      );
-      y += compact.height;
-      rest.push(compact);
-    } else {
-      const personality = txt(y, c.personality, { ...TEXT_STYLES.small, color: '#9fc0c8' });
-      y += personality.height + 12;
-
-      const abilityLines = (Object.keys(KEYS) as (keyof typeof KEYS)[])
-        .map((slot) => `[${KEYS[slot]}] ${c.abilities[slot].label}: ${c.abilities[slot].blurb}`)
-        .join('\n');
-      const abilities = txt(y, abilityLines, {
-        ...TEXT_STYLES.small,
-        fontSize: '15px',
-        lineSpacing: 4,
-      });
-      y += abilities.height + 12;
-
-      const attrs = (Object.keys(ATTRIBUTE_LABELS) as (keyof Attributes)[])
+        (Object.keys(KEYS) as (keyof typeof KEYS)[]).map((s) => c.abilities[s].label).join('\n'),
+        { ...TEXT_STYLES.body, align: 'center', lineSpacing: 10 },
+      )
+      .setOrigin(0.5, 0);
+    y += abilities.height + 18;
+    const attributes = txt(
+      y,
+      (Object.keys(ATTRIBUTE_LABELS) as (keyof Attributes)[])
         .map(
           (k) =>
             `${ATTRIBUTE_LABELS[k].padEnd(8)} ${'●'.repeat(c.attributes[k])}${'○'.repeat(5 - c.attributes[k])}`,
         )
-        .join('\n');
-      const attributes = this.add.text(left, y, attrs, {
-        ...TEXT_STYLES.small,
-        fontSize: '15px',
-        fontFamily: 'monospace',
-      });
-      y += attributes.height + 12;
-
-      // Full card width, not a half-width side column — a one-sentence weakness (Cipher's,
-      // Glaucus's) needs the room, and stacking rather than overlapping a shorter block keeps
-      // both readable.
-      const sw = txt(y, `+ ${c.strengths.join('\n+ ')}\n− ${c.weaknesses.join('\n− ')}`, {
-        ...TEXT_STYLES.small,
-        fontSize: '14px',
-        lineSpacing: 3,
-      });
-      y += sw.height;
-      rest.push(personality, abilities, attributes, sw);
-    }
+        .join('\n'),
+      { ...TEXT_STYLES.small, fontFamily: 'monospace', lineSpacing: 6 },
+    );
+    attributes.setOrigin(0.5, 0).setX(0);
+    y += attributes.height;
+    const rest: Phaser.GameObjects.Text[] = [abilities, attributes];
 
     const frame = this.add
-      .rectangle(0, 0, w, y + 20, 0x06192b, 0.95)
+      .rectangle(0, 0, w, y + 20, 0x06192b, 0.88)
       .setOrigin(0.5, 0)
+      .setRounded(22)
       .setStrokeStyle(2, c.palette.accent, 0.4);
     frame.setInteractive({ useHandCursor: true });
     frame.on('pointerover', () => this.pick(CHARACTERS.indexOf(c), false));
@@ -208,7 +164,14 @@ export class SelectScene extends Phaser.Scene {
     });
     this.frames.push(frame);
 
-    container.add([frame, portrait, name, sub, tagline, ...rest]);
+    container.add([
+      frame,
+      light(this, 0, 70, c.palette.accent, 120, 0.5),
+      portrait,
+      name,
+      sub,
+      ...rest,
+    ]);
 
     // Last resort, not the main fix: if a character's text is simply too long to fit between
     // the title and the footer hint even at full size, shrink the whole card uniformly rather
