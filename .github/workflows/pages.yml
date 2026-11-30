@@ -37,9 +37,6 @@ jobs:
       - name: Build STARSTRUCK.
         working-directory: starstruck
         run: npm ci && npx vite build
-      - name: Build HEIST.
-        working-directory: heist
-        run: npm ci && npx vite build
       - name: Build RIDGERUNNER.
         working-directory: ridgerunner
         run: npm ci && npx vite build
@@ -61,7 +58,6 @@ jobs:
           cp -r off-target/dist _site/off-target
           cp -r dr-anti-crispr/dist _site/dr-anti-crispr
           cp -r starstruck/dist _site/starstruck
-          cp -r heist/dist _site/heist
           cp -r ridgerunner/dist _site/ridgerunner
           cp -r queenless/dist _site/queenless
           cp -r antarctic-expedition/dist _site/antarctic-expedition

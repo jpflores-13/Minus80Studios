@@ -1,0 +1,84 @@
+      <a
+        class="game mint"
+        href="./heist/"
+        aria-labelledby="heist-title"
+        aria-describedby="heist-desc heist-how"
+      >
+        <!-- Heist scene: a thief near a folded doorway, a guard's cone watching a jewel case, a vault beyond -->
+        <svg
+          viewBox="0 0 160 90"
+          shape-rendering="crispEdges"
+          role="img"
+          aria-label="Pixel art: a thief slips into a glowing mint doorway linked by a dashed ribbon to a second doorway near a vault, while a guard's dashed cone watches a glass jewel case"
+        >
+          <rect width="160" height="90" fill="#14232b" />
+          <rect x="0" y="40" width="160" height="50" fill="#22343d" />
+          <g fill="#2b414b">
+            <rect x="20" y="40" width="20" height="50" />
+            <rect x="60" y="40" width="20" height="50" />
+            <rect x="100" y="40" width="20" height="50" />
+            <rect x="140" y="40" width="20" height="50" />
+          </g>
+          <!-- the service corridor -->
+          <rect x="0" y="12" width="160" height="14" fill="#3a3226" />
+          <g stroke="#4a4030" stroke-width="1">
+            <line x1="0" y1="17" x2="160" y2="17" />
+            <line x1="0" y1="22" x2="160" y2="22" />
+          </g>
+          <!-- a glass display case with the diamond -->
+          <g transform="translate(18 46)">
+            <rect width="18" height="18" fill="#22343d" stroke="#edc77d" stroke-width="1.5" />
+            <rect x="2" y="2" width="14" height="14" fill="#7fb8c8" opacity="0.35" />
+            <polygon points="9,4 14,9 9,16 4,9" fill="#e8e3d3" stroke="#edc77d" stroke-width="0.6" />
+          </g>
+          <!-- the two linked fold doorways, with the Folder device between them -->
+          <path
+            d="M60 20 Q90 6 120 20"
+            stroke="#65e3bd"
+            stroke-width="2"
+            fill="none"
+            stroke-dasharray="3 3"
+            opacity="0.85"
+          />
+          <rect x="48" y="14" width="12" height="12" fill="none" stroke="#65e3bd" stroke-width="2" />
+          <rect x="120" y="14" width="12" height="12" fill="none" stroke="#65e3bd" stroke-width="2" />
+          <g transform="translate(84 12)">
+            <rect width="12" height="12" rx="2" fill="#edc77d" stroke="#0b141a" stroke-width="1" />
+            <rect x="3" y="3" width="6" height="6" fill="#0b141a" />
+            <circle cx="6" cy="6" r="1.5" fill="#65e3bd" />
+          </g>
+          <!-- a guard, watching the case -->
+          <g transform="translate(44 60)">
+            <polygon points="0,0 -22,-14 -22,10" fill="#c56553" opacity="0.18" />
+            <g stroke="#c56553" stroke-width="1" stroke-dasharray="2 2">
+              <line x1="0" y1="0" x2="-22" y2="-14" />
+              <line x1="0" y1="0" x2="-22" y2="10" />
+            </g>
+            <ellipse cx="0" cy="0" rx="5" ry="5" fill="#2f4a6a" />
+            <rect x="-2" y="-7" width="4" height="3" fill="#edc77d" />
+          </g>
+          <!-- the thief, slipping into the doorway -->
+          <g transform="translate(54 24)">
+            <ellipse cx="0" cy="0" rx="5" ry="5" fill="#1c1f24" />
+            <circle cx="2" cy="-1" r="2.6" fill="#c56553" />
+            <rect x="-4" y="3" width="3" height="4" fill="#edc77d" />
+          </g>
+          <!-- the vault -->
+          <g transform="translate(142 58)">
+            <rect width="14" height="20" fill="#0f1a20" stroke="#edc77d" stroke-width="1.5" />
+            <circle cx="7" cy="10" r="3" fill="none" stroke="#edc77d" stroke-width="1" />
+          </g>
+        </svg>
+        <div class="info">
+          <h2 id="heist-title"><span class="sr-only">Play </span>HEIST.</h2>
+          <p id="heist-desc">
+            Distance is your greatest weapon. Deploy the Folder to reel a building's corridor in
+            on itself, slip through a temporary doorway, and steal the diamond before the guards
+            catch on.
+          </p>
+          <p class="how" id="heist-how">
+            Plays on computers (keyboard or gamepad) and on iPhone, iPad, and Android (touch).
+          </p>
+          <span class="play" aria-hidden="true">Play</span>
+        </div>
+      </a>

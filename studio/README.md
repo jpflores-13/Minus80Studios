@@ -20,7 +20,8 @@ The studio's shared brain: vision, process, catalog, roadmap, and brand.
 ## Games
 
 See [GAME_CATALOG.md](GAME_CATALOG.md) for the full table (status, science theme, scientist partner, dev port).
-Six games are live: Snail Assassin, Downstream!, OFF TARGET., DR. ANTI-CRISPR., STARSTRUCK. and HEIST.
+Nine games are live: Snail Assassin, Downstream!, OFF TARGET., DR. ANTI-CRISPR, STARSTRUCK., RIDGERUNNER.,
+QUEENLESS, ANTARCTIC EXPEDITION and MUCK LIFE. HEIST. is archived in `archive/heist/`.
 
 ## Local workspace
 
@@ -29,5 +30,6 @@ Six games are live: Snail Assassin, Downstream!, OFF TARGET., DR. ANTI-CRISPR., 
 ├── Minus80Studios.code-workspace   ← open this in VS Code
 ├── .github/workflows/             ← one CI workflow per game, plus a shared Pages deploy
 ├── site/                          ← the landing page that links every game
-├── studio/  snail-assassin/  downstream/  off-target/  dr-anti-crispr/  starstruck/  heist/
+├── studio/  snail-assassin/  downstream/  off-target/  dr-anti-crispr/  starstruck/
+│   ridgerunner/  queenless/  antarctic-expedition/  muck-life/  archive/heist/
 ```

@@ -10,11 +10,12 @@
 | [`off-target/`](off-target/)         | **OFF TARGET.**: a retro arcade rescue platformer                                              | 8084     |
 | [`dr-anti-crispr/`](dr-anti-crispr/) | **DR. ANTI-CRISPR**: a portrait arcade survival shooter                                        | 8085     |
 | [`starstruck/`](starstruck/)         | **STARSTRUCK.**: sensory exploration arcade (prototype)                                        | 8083     |
-| [`heist/`](heist/)                   | **HEIST.**: a stealth-action puzzle game (prototype)                                           | 8086     |
 | [`ridgerunner/`](ridgerunner/)       | **RIDGERUNNER.**: exploration and survival as a salamander crossing watersheds                | 8088     |
 | [`queenless/`](queenless/)           | **QUEENLESS**: a bumble bee colony reorganizes itself after its queen is gone                  | 8087     |
 | [`antarctic-expedition/`](antarctic-expedition/) | **ANTARCTIC EXPEDITION**: underwater exploration and a microscopy discovery game    | 8089     |
 | [`muck-life/`](muck-life/)           | **MUCK LIFE**: arcade oxygen imaging around growing cattail roots in marsh mud                 | 8090     |
+
+Archived, not on the website: [`archive/heist/`](archive/heist/) (see its `restore/RESTORE.md`).
 
 Each game is an independent Phaser 4 + TypeScript + Vite project:
 
