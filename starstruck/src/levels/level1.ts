@@ -10,17 +10,17 @@ export const level1: LevelConfig = {
   prompts: [
     {
       at: 'start',
-      text: 'Move with the arrow keys, WASD, or drag. Your nose touches whatever is just ahead.',
+      text: 'Feel ahead with your nose.',
     },
-    { at: 'firstTouch', text: 'You felt something! Keep touching it to learn what it is.' },
+    { at: 'firstTouch', text: 'Keep touching it.' },
     {
       at: 'firstId',
-      text: 'Soft and wriggly: a worm. Press SPACE (or BITE) while your nose is on it.',
+      text: 'Worm! Bite it.',
     },
-    { at: 'firstRock', text: 'Hard and still: just a pebble. Don’t bite that.' },
-    { at: 'firstEat', text: 'Delicious! Eat quickly in a row for a combo.' },
-    { at: 'firstDig', text: 'Pushing into soft soil digs a new tunnel. It costs a little energy.' },
-    { at: 'focus', text: 'Hold SHIFT (or FOCUS) to slow down and feel with your sharpest rays.' },
+    { at: 'firstRock', text: 'Hard and still: a pebble.' },
+    { at: 'firstEat', text: 'Eat fast for combos!' },
+    { at: 'firstDig', text: 'Push soil to dig.' },
+    { at: 'focus', text: 'FOCUS feels sharper.' },
   ],
   stars: [1200, 2000, 3000],
   map: [

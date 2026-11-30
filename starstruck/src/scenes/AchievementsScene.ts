@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { burrow } from '../render/burrow';
 import { sound } from '../audio/Sound';
 import { ACHIEVEMENT_ORDER, ACHIEVEMENTS } from '../content/achievements';
 import { PALETTE } from '../config/gameConfig';
@@ -18,6 +19,7 @@ export class AchievementsScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.charcoal).fadeIn(200);
+    burrow(this);
     const have = new Set(progress().achievements);
     addCenteredText(this, 50, 'ACHIEVEMENTS', TEXT_STYLES.title);
     addCenteredText(this, 90, `${have.size} / ${ACHIEVEMENT_ORDER.length} unlocked`, {

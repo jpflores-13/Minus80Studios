@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { burrow } from '../render/burrow';
 import { sound } from '../audio/Sound';
 import { PALETTE } from '../config/gameConfig';
 import { progress, saveProgress } from '../config/progress';
@@ -17,6 +18,7 @@ export class SettingsScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.charcoal);
+    burrow(this);
     addCenteredText(this, 50, 'SETTINGS', TEXT_STYLES.title);
     new Menu(
       this,

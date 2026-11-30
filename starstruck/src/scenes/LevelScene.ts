@@ -24,6 +24,9 @@ import {
   stepWormageddon,
 } from '../systems/wormageddon';
 import { announce } from '../ui/announce';
+import { shouldPlayTutorial, startCoach } from '../ui/Coach';
+import { burst, light, motes, pop, ring } from '../ui/fx';
+import { HIRES } from '../ui/hires';
 
 /** Touch input shared with the HUD's on-screen controls. */
 export const touchInput = { dx: 0, dy: 0, focus: false, bite: false, sniff: false, special: false };
@@ -35,10 +38,13 @@ export class LevelScene extends Phaser.Scene {
   state!: GameState;
   levelId = 'level-1';
   private acc = 0;
+  private edges = new Map<number, Phaser.GameObjects.Image[]>();
   private tiles: Phaser.GameObjects.Image[] = [];
   private mole!: Phaser.GameObjects.Image;
   private glimpse!: Phaser.GameObjects.Graphics;
   private senses!: Phaser.GameObjects.Graphics;
+  private glow!: Phaser.GameObjects.Image;
+  private halo!: Phaser.GameObjects.Image;
   private vignette!: Phaser.GameObjects.Image;
   private keys: Record<string, Phaser.Input.Keyboard.Key> = {};
   private bitePressed = false;
@@ -46,6 +52,7 @@ export class LevelScene extends Phaser.Scene {
   private specialPressed = false;
   private padPrev = { a: false, start: false, b: false, y: false };
   private ended = false;
+  private teaching = false;
   private wormageddonMode = false;
   focusing = false;
 
@@ -65,6 +72,7 @@ export class LevelScene extends Phaser.Scene {
     this.state.memory.memory *= progress().memoryScale;
     this.acc = 0;
     this.ended = false;
+    this.teaching = false;
     this.tiles = [];
     this.bitePressed = false;
     const s = this.state;
@@ -83,22 +91,61 @@ export class LevelScene extends Phaser.Scene {
             .image(
               tx * TILE,
               ty * TILE,
-              soil === 'water'
-                ? 'tile-water'
-                : soil === 'tunnel'
-                  ? 'tile-tunnel'
-                  : soil === 'rock'
-                    ? 'tile-rock'
-                    : 'tile-soil',
+              `tile-${soil === 'water' || soil === 'tunnel' || soil === 'rock' ? soil : 'soil'}-${(tx * 7 + ty * 13 + ((tx * ty) % 5)) % 4}`,
             )
             .setOrigin(0)
+            .setScale(0.25)
             .setDepth(0),
         );
+      }
+    this.edges.clear();
+    const open = (tx: number, ty: number) =>
+      tx >= 0 &&
+      ty >= 0 &&
+      tx < s.cols &&
+      ty < s.rows &&
+      s.soil[ty * s.cols + tx] !== 'soil' &&
+      s.soil[ty * s.cols + tx] !== 'rock';
+    // Soft shade along tunnel walls.
+    for (let ty = 0; ty < s.rows; ty++)
+      for (let tx = 0; tx < s.cols; tx++) {
+        if (!open(tx, ty)) continue;
+        [
+          [0, -1, 0],
+          [1, 0, 90],
+          [0, 1, 180],
+          [-1, 0, 270],
+        ].forEach(([ox, oy, angle]) => {
+          if (open(tx + ox!, ty + oy!)) return;
+          const img = this.add
+            .image((tx + 0.5) * TILE, (ty + 0.5) * TILE, 'tile-edge')
+            .setDisplaySize(TILE, TILE)
+            .setAngle(angle!)
+            .setDepth(1);
+          const j = (ty + oy!) * s.cols + tx + ox!;
+          this.edges.set(j, [...(this.edges.get(j) ?? []), img]);
+        });
       }
     this.glimpse = this.add.graphics().setDepth(2);
     // 0.507, not 0.62: the mole texture widened from 36px to 44px to fit the nose (see art.ts),
     // and this keeps the same body-centre pixel as the pivot so gameplay positioning is unchanged
-    this.mole = this.add.image(s.mole.x, s.mole.y, 'mole-0').setDepth(4).setOrigin(0.507, 0.5);
+    this.mole = this.add
+      .image(s.mole.x, s.mole.y, 'mole-0')
+      .setDepth(4)
+      .setOrigin(0.507, 0.5)
+      .setScale(1 / HIRES);
+    this.glow = light(this, s.mole.x, s.mole.y, 0xff9db0, 90, 0.34).setDepth(7);
+    this.halo = light(this, s.mole.x, s.mole.y, PALETTE.amber, 190, 0.2).setDepth(7);
+    motes(this, {
+      color: [PALETTE.sand, PALETTE.coral],
+      count: 60,
+      speedX: [-5, 5],
+      speedY: [-5, 5],
+      alpha: 0.4,
+      scale: [0.05, 0.16],
+      depth: 7,
+      area: { x: 0, y: 0, w: s.cols * TILE, h: s.rows * TILE },
+    });
     this.vignette = this.add.image(0, 0, 'vignette').setDepth(6);
     this.senses = this.add.graphics().setDepth(8);
     cam.startFollow(this.mole, true, 0.12, 0.12);
@@ -137,6 +184,54 @@ export class LevelScene extends Phaser.Scene {
       this.input.keyboard?.removeAllListeners();
     });
     sound.playSong('stage');
+    this.maybeTutorial();
+  }
+
+  /** Level 1: hunger and the clock wait while the player learns to feel, bite and dig. */
+  private maybeTutorial(): void {
+    if (this.levelId !== 'level-1' || !shouldPlayTutorial('basics')) return;
+    const s = this.state;
+    this.teaching = true;
+    s.level = { ...s.level };
+    const start = { x: s.mole.x, y: s.mole.y };
+    const worm = () => {
+      const spots = s.things
+        .filter((t) => t.alive && t.material === 'worm')
+        .map((t) => (t.shape.kind === 'circle' ? t.shape.c : t.shape.points[0]!))
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - s.mole.x, a.y - s.mole.y) - Math.hypot(b.x - s.mole.x, b.y - s.mole.y),
+        );
+      return spots[0] ? { x: spots[0].x, y: spots[0].y, r: 20 } : null;
+    };
+    const known = () => s.things.some((t) => t.material === 'worm' && isIdentified(s, t));
+    startCoach(this, {
+      id: 'basics',
+      offset: 130,
+      edge: 'top',
+      skipAt: { x: this.scale.width - 120, y: 88 },
+      steps: [
+        {
+          text: {
+            touch: 'Drag on the left to move',
+            keys: 'Arrows or WASD to move',
+            pad: 'Stick to move',
+          },
+          done: () => Math.hypot(s.mole.x - start.x, s.mole.y - start.y) > 40,
+        },
+        {
+          text: 'Feel it with your nose',
+          target: worm,
+          done: () => known() || (s.eaten.worm ?? 0) > 0,
+        },
+        {
+          text: { touch: 'A worm! Tap BITE', keys: 'A worm! Press SPACE', pad: 'A worm! Press A' },
+          target: worm,
+          done: () => (s.eaten.worm ?? 0) > 0,
+        },
+      ],
+      onEnd: () => (this.teaching = false),
+    });
   }
 
   pause(): void {
@@ -194,6 +289,10 @@ export class LevelScene extends Phaser.Scene {
       let input = this.readInput();
       while (this.acc >= STEP && s.status === 'playing') {
         this.acc -= STEP;
+        if (this.teaching) {
+          s.level.timeLimit += STEP;
+          s.energy = Math.max(s.energy, 60);
+        }
         const events = stepGame(s, input, STEP);
         if (s.wormageddon) {
           applyWormMagnet(s, STEP);
@@ -218,10 +317,13 @@ export class LevelScene extends Phaser.Scene {
     // dug tunnels
     for (let i = 0; i < s.soil.length; i++) {
       const img = this.tiles[i];
-      if (img && s.soil[i] === 'tunnel' && img.texture.key === 'tile-soil')
-        img.setTexture('tile-dug');
-      if (img && s.soil[i] === 'water' && img.texture.key !== 'tile-water')
-        img.setTexture('tile-water');
+      if (img && s.soil[i] === 'tunnel' && img.texture.key.startsWith('tile-soil')) {
+        img.setTexture(`tile-dug-${i % 4}`);
+        this.edges.get(i)?.forEach((e) => e.destroy());
+        this.edges.delete(i);
+      }
+      if (img && s.soil[i] === 'water' && !img.texture.key.startsWith('tile-water'))
+        img.setTexture(`tile-water-${i % 4}`);
       if (img && s.dig.has(i)) img.setAlpha(1 - (s.dig.get(i) ?? 0) * 0.5);
       else if (img && img.alpha !== 1) img.setAlpha(1);
     }
@@ -242,6 +344,14 @@ export class LevelScene extends Phaser.Scene {
       if (t.shape.kind === 'circle') g.strokeCircle(t.shape.c.x, t.shape.c.y, t.shape.r);
       else g.strokePoints(t.shape.points.map((p) => new Phaser.Math.Vector2(p.x, p.y)));
     }
+    const beat = reduced ? 1 : 1 + Math.sin(time / 300) * 0.08;
+    this.glow
+      .setPosition(
+        s.mole.x + Math.cos(s.mole.heading) * 20,
+        s.mole.y + Math.sin(s.mole.heading) * 20,
+      )
+      .setDisplaySize(150 * beat, 150 * beat);
+    this.halo.setPosition(s.mole.x, s.mole.y);
     const ambient = progress().ambient;
     this.vignette.setPosition(s.mole.x, s.mole.y).setScale(2 * ambient);
     drawSenses(this.senses, s, this.focusing, time, reduced, 1);
@@ -277,7 +387,13 @@ export class LevelScene extends Phaser.Scene {
           if (progress().haptics) navigator.vibrate?.(18);
           this.events.emit('eat', e);
           if (e.label) announce(e.label);
-          if (!reduced) this.burst(e.x, e.y);
+          burst(this, e.x, e.y, [PALETTE.coral, PALETTE.amber, 0xffffff], 22, {
+            speed: 130,
+            scale: 0.4,
+            depth: 9,
+          });
+          ring(this, e.x, e.y, PALETTE.amber, 34, 9);
+          pop(this, this.mole, 0.22);
           break;
         case 'wrongBite':
           sound.play('wrong');
@@ -332,6 +448,7 @@ export class LevelScene extends Phaser.Scene {
           this.events.emit('upgradeOffer', this.state.wormageddon?.offers ?? []);
           break;
         case 'prompt':
+          if (this.teaching) break;
           this.events.emit('prompt', e.text);
           announce(e.text);
           break;
@@ -359,18 +476,7 @@ export class LevelScene extends Phaser.Scene {
   }
 
   private burst(x: number, y: number, color: number = PALETTE.coral): void {
-    for (let i = 0; i < 8; i++) {
-      const p = this.add.image(x, y, 'particle').setDepth(9).setTint(color);
-      const a = (i / 8) * Math.PI * 2;
-      this.tweens.add({
-        targets: p,
-        x: x + Math.cos(a) * 16,
-        y: y + Math.sin(a) * 16,
-        alpha: 0,
-        duration: 350,
-        onComplete: () => p.destroy(),
-      });
-    }
+    burst(this, x, y, color, 9, { speed: 70, scale: 0.35, depth: 9 });
   }
 }
 

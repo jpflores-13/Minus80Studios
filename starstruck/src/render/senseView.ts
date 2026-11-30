@@ -31,6 +31,10 @@ function drawMark(
 ): void {
   const c = MARK_COLOR[material] ?? PALETTE.white;
   const s = big ? 1.5 : 1;
+  g.fillStyle(c, a * 0.22)
+    .fillCircle(x, y, 6 * s)
+    .fillStyle(c, a * 0.16)
+    .fillCircle(x, y, 10 * s);
   g.fillStyle(c, a).lineStyle(1.5, c, a);
   switch ((OBJECTS[material as Material]?.mark ?? material) as string) {
     case 'soft':
@@ -91,7 +95,10 @@ export function drawSenses(
     if (!t.alive || !isIdentified(s, t)) continue;
     const def = OBJECTS[t.material];
     const c = MARK_COLOR[t.material] ?? PALETTE.white;
-    g.lineStyle(2, c, 0.85);
+    g.lineStyle(7, c, 0.22);
+    if (t.shape.kind === 'circle') g.strokeCircle(t.shape.c.x, t.shape.c.y, t.shape.r);
+    else g.strokePoints(t.shape.points.map((p) => new Phaser.Math.Vector2(p.x, p.y)));
+    g.lineStyle(2.5, c, 0.95);
     let top = { x: 0, y: 0 };
     if (t.shape.kind === 'circle') {
       g.strokeCircle(t.shape.c.x, t.shape.c.y, t.shape.r);
@@ -151,6 +158,7 @@ export function drawSenses(
       contact ? PALETTE.coral : PALETTE.rose,
       contact ? 1 : 0.85,
     ).lineBetween(n.x, n.y, ex, ey);
+    if (contact) g.fillStyle(0xffc0cc, 0.3).fillCircle(ex, ey, 5);
     g.fillStyle(contact ? 0xffe0e4 : PALETTE.rose, 1).fillCircle(ex, ey, fovea ? 2 : 1.4);
   });
   // a special ability in use: a glowing ring around the nose, in the character's own colour

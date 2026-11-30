@@ -51,7 +51,7 @@ export class IntroScene extends Phaser.Scene {
     );
     const mole = this.add
       .image(width / 2 - 40, height * 0.78, 'mole-0')
-      .setScale(6)
+      .setScale(6 / 8)
       .setAlpha(0);
     const worm = this.add.graphics().setAlpha(0);
     worm

@@ -41,35 +41,30 @@ export class HudScene extends Phaser.Scene {
     this.stats = this.add
       .text(width - 20, 16, '', { ...TEXT_STYLES.hud, fontSize: '20px', align: 'right' })
       .setOrigin(1, 0);
-    this.add.text(20, 50, 'ENERGY', {
+    this.add.text(352, 18, '⚡', {
       ...TEXT_STYLES.hud,
-      fontSize: '14px',
+      fontSize: '18px',
       color: PALETTE.textDim,
     });
     if (this.showOxygen)
-      this.add.text(20, 100, 'OXYGEN', {
+      this.add.text(352, 66, 'O₂', {
         ...TEXT_STYLES.hud,
-        fontSize: '14px',
+        fontSize: '18px',
         color: PALETTE.textDim,
       });
-    this.add.text(
-      20,
-      this.showOxygen ? 150 : 100,
-      `SPECIAL: ${this.level.state.character.special}`,
-      {
-        ...TEXT_STYLES.hud,
-        fontSize: '14px',
-        color: PALETTE.textDim,
-      },
-    );
+    this.add.text(352, this.showOxygen ? 116 : 66, '★', {
+      ...TEXT_STYLES.hud,
+      fontSize: '18px',
+      color: PALETTE.textDim,
+    });
     this.comboText = this.add
       .text(width / 2, 90, '', { ...TEXT_STYLES.title, fontSize: '40px', color: PALETTE.textAmber })
       .setOrigin(0.5)
       .setAlpha(0);
     this.promptText = this.add
-      .text(width / 2, height - 40, '', {
+      .text(width / 2, height - 60, '', {
         ...TEXT_STYLES.body,
-        fontSize: '20px',
+        fontSize: '28px',
         align: 'center',
         backgroundColor: '#171c22cc',
         padding: { x: 12, y: 6 },
@@ -104,7 +99,7 @@ export class HudScene extends Phaser.Scene {
     });
 
     if (this.sys.game.device.input.touch) this.buildTouch();
-    const pause = new Button(this, width - 50, height - 50, 70, 56, '❚❚', () => this.level.pause());
+    const pause = new Button(this, width - 60, 110, 84, 64, '❚❚', () => this.level.pause());
     pause.bg.setDepth(60);
     pause.label.setDepth(61);
   }
@@ -214,7 +209,7 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(71);
     const note = this.add
-      .text(width / 2, height * 0.22 + 44, 'Arcade upgrades: a game mechanic, not real biology.', {
+      .text(width / 2, height * 0.22 + 44, '(game mechanic, not biology)', {
         ...TEXT_STYLES.hint,
       })
       .setOrigin(0.5)
@@ -301,9 +296,9 @@ export class HudScene extends Phaser.Scene {
     g.clear();
     // energy: a bar with the value written beside it
     const frac = s.energy / effectiveMaxEnergy(s);
-    g.fillStyle(0x2a211c, 1).fillRect(20, 20, 320, 22);
+    g.fillStyle(0x2a211c, 1).fillRoundedRect(20, 20, 320, 22, 11);
     g.fillStyle(frac > 0.35 ? PALETTE.amber : PALETTE.rose, 1).fillRect(20, 20, 320 * frac, 22);
-    g.lineStyle(2, PALETTE.sand, 1).strokeRect(20, 20, 320, 22);
+    g.lineStyle(2, PALETTE.sand, 1).strokeRoundedRect(20, 20, 320, 22, 11);
 
     let y = 48;
     if (this.showOxygen) {
@@ -326,7 +321,7 @@ export class HudScene extends Phaser.Scene {
     const finite = Number.isFinite(s.level.timeLimit);
     const left = finite ? `   ${Math.max(0, Math.ceil(s.level.timeLimit - s.time))}s` : '';
     this.stats.setText(
-      `${describeObjective(s)}${left}\nSCORE ${s.score}${s.combo > 1 ? `   COMBO ×${multiplier(s.combo)}` : ''}`,
+      `${describeObjective(s)}${left}\n${s.score}${s.combo > 1 ? `   ×${multiplier(s.combo)}` : ''}`,
     );
     // combo timer: a shrinking line under the energy bar
     if (s.combo > 0)

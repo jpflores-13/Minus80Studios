@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { PALETTE } from '../config/gameConfig';
+import { hiresTexture } from '../ui/hires';
 
 // Code-drawn placeholder art. Load an image under the same key to replace any of it.
 
@@ -71,46 +72,105 @@ function drawMole(g: Phaser.GameObjects.Graphics, step: number, accent: number):
   );
 }
 
+/** One 32-px ground tile painted at 4x: soft mottling, grains, pebbles and root hairs. */
+function groundTile(
+  scene: Phaser.Scene,
+  key: string,
+  seed: number,
+  [base, dark, light, deep]: [string, string, string, string],
+  grains: number,
+  rocky = false,
+): void {
+  if (scene.textures.exists(key)) return;
+  const n = 128;
+  const t = scene.textures.createCanvas(key, n, n)!;
+  const c = t.context;
+  let s = seed * 7919 + 17;
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  c.fillStyle = base;
+  c.fillRect(0, 0, n, n);
+  for (let i = 0; i < 7; i++) {
+    const x = r() * n;
+    const y = r() * n;
+    const rad = 14 + r() * 26;
+    const g = c.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, r() < 0.5 ? dark : light);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.globalAlpha = 0.35;
+    c.fillStyle = g;
+    c.fillRect(0, 0, n, n);
+  }
+  c.globalAlpha = 1;
+  for (let i = 0; i < grains; i++) {
+    const x = 4 + r() * 120;
+    const y = 4 + r() * 120;
+    const rad = 1 + r() * r() * 7;
+    c.fillStyle = deep;
+    c.beginPath();
+    c.ellipse(x + 1.5, y + 2, rad, rad * 0.8, 0, 0, 7);
+    c.fill();
+    c.fillStyle = r() < 0.5 ? light : dark;
+    c.beginPath();
+    c.ellipse(x, y, rad, rad * 0.8, r() * 3, 0, 7);
+    c.fill();
+  }
+  if (rocky)
+    for (let i = 0; i < 3; i++) {
+      const x = 24 + r() * 80;
+      const y = 24 + r() * 80;
+      const rad = 18 + r() * 24;
+      const g = c.createLinearGradient(x, y - rad, x, y + rad);
+      g.addColorStop(0, '#8a909c');
+      g.addColorStop(1, '#2a2d33');
+      c.fillStyle = g;
+      c.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        const d = rad * (0.75 + r() * 0.3);
+        c.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.85);
+      }
+      c.fill();
+    }
+  t.refresh();
+  t.setFilter(Phaser.Textures.FilterMode.LINEAR);
+}
+
 export function makeArt(scene: Phaser.Scene): void {
   // 44 wide, not 36: the star's rays point straight out from x=35 and need the extra margin,
   // or they get clipped off by the texture bounds and the nose disappears entirely
   for (let step = 0; step < 2; step++)
-    tex(scene, `mole-${step}`, 44, 32, (g) => drawMole(g, step, PALETTE.amber));
+    hiresTexture(scene, `mole-${step}`, 44, 32, (g) => drawMole(g, step, PALETTE.amber), {
+      outline: '#120d10',
+    });
 
-  // tiles (32×32)
-  tex(scene, 'tile-tunnel', 32, 32, (g) => {
-    g.fillStyle(0x2a211c, 1).fillRect(0, 0, 32, 32);
-    g.fillStyle(0x342922, 1)
-      .fillRect(3, 5, 2, 2)
-      .fillRect(20, 14, 3, 2)
-      .fillRect(11, 25, 2, 2)
-      .fillRect(27, 28, 2, 1);
-  });
-  tex(scene, 'tile-soil', 32, 32, (g) => {
-    g.fillStyle(PALETTE.soil, 1).fillRect(0, 0, 32, 32);
-    g.fillStyle(0x56402f, 1)
-      .fillRect(4, 6, 3, 3)
-      .fillRect(18, 3, 2, 2)
-      .fillRect(24, 19, 3, 3)
-      .fillRect(9, 22, 2, 2);
-    g.fillStyle(0x3b2b23, 1).fillRect(14, 12, 4, 2).fillRect(2, 28, 5, 2);
-  });
-  tex(scene, 'tile-rock', 32, 32, (g) => {
-    g.fillStyle(0x3a3c42, 1).fillRect(0, 0, 32, 32);
-    g.fillStyle(0x50545c, 1).fillTriangle(2, 28, 14, 4, 26, 28);
-    g.fillStyle(0x2a2c30, 1).fillTriangle(14, 4, 26, 28, 30, 18);
-  });
-  tex(scene, 'tile-dug', 32, 32, (g) => {
-    g.fillStyle(0x2a211c, 1).fillRect(0, 0, 32, 32);
-    g.fillStyle(0x4a382c, 0.8).fillCircle(8, 8, 3).fillCircle(24, 20, 4).fillCircle(14, 26, 2);
-  });
-  tex(scene, 'tile-water', 32, 32, (g) => {
-    g.fillStyle(PALETTE.teal, 1).fillRect(0, 0, 32, 32);
-    g.lineStyle(1.5, 0x3a7a8f, 0.6)
-      .lineBetween(2, 8, 10, 8)
-      .lineBetween(18, 20, 28, 20)
-      .lineBetween(4, 27, 14, 27);
-  });
+  // ground tiles, painted at 4x
+  for (let v = 0; v < 4; v++) {
+    groundTile(scene, `tile-soil-${v}`, v, ['#6d4d38', '#4d3527', '#8a6548', '#34241b'], 40);
+    groundTile(scene, `tile-tunnel-${v}`, v + 10, ['#2c211c', '#211813', '#3c2d25', '#15100d'], 22);
+    groundTile(scene, `tile-dug-${v}`, v + 20, ['#3a2a20', '#291d16', '#59402f', '#1a120e'], 46);
+    groundTile(
+      scene,
+      `tile-rock-${v}`,
+      v + 30,
+      ['#4b4f58', '#33363d', '#6c727d', '#23252a'],
+      14,
+      true,
+    );
+    groundTile(scene, `tile-water-${v}`, v + 40, ['#1d5568', '#174555', '#3f93a8', '#0f3340'], 8);
+  }
+
+  if (!scene.textures.exists('tile-edge')) {
+    const t = scene.textures.createCanvas('tile-edge', 64, 64)!;
+    const g = t.context.createLinearGradient(0, 0, 0, 30);
+    g.addColorStop(0, 'rgba(0,0,0,0.75)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    t.context.fillStyle = g;
+    t.context.fillRect(0, 0, 64, 30);
+    t.context.fillStyle = 'rgba(190,140,96,0.45)';
+    for (let x = 0; x < 64; x += 5) t.context.fillRect(x, 0, 4, 2 + ((x * 7) % 4));
+    t.refresh();
+    t.setFilter(Phaser.Textures.FilterMode.LINEAR);
+  }
 
   // the dark: transparent around Diggy, deepening outward
   if (!scene.textures.exists('vignette')) {
@@ -123,9 +183,9 @@ export function makeArt(scene: Phaser.Scene): void {
       // drawn at 2x scale in play: clear for ~40px around Diggy, mostly dark by ~140px
       const grad = ctx.createRadialGradient(size / 2, size / 2, 14, size / 2, size / 2, size / 2);
       grad.addColorStop(0, 'rgba(23,28,34,0)');
-      grad.addColorStop(0.05, 'rgba(23,28,34,0.3)');
-      grad.addColorStop(0.14, 'rgba(23,28,34,0.78)');
-      grad.addColorStop(1, 'rgba(23,28,34,0.9)');
+      grad.addColorStop(0.06, 'rgba(18,14,22,0.16)');
+      grad.addColorStop(0.17, 'rgba(16,12,24,0.7)');
+      grad.addColorStop(1, 'rgba(10,8,20,0.93)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, size, size);
       scene.textures.addCanvas('vignette', canvas);

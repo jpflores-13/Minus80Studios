@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { burrow } from '../render/burrow';
 import { sound } from '../audio/Sound';
 import { ACHIEVEMENTS, checkAchievements } from '../content/achievements';
 import { PALETTE } from '../config/gameConfig';
@@ -22,6 +23,7 @@ export class WormageddonResultsScene extends Phaser.Scene {
     const seconds = Math.floor(s.time);
     const { width } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.charcoal);
+    burrow(this);
 
     const old = progress().bestWormageddon;
     const isBest = s.score > old.score;

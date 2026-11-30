@@ -5,6 +5,9 @@ import { PALETTE } from '../config/gameConfig';
 import { progress } from '../config/progress';
 import { LEVELS } from '../levels';
 import { Button } from '../ui/Button';
+import { burrow } from '../render/burrow';
+import { requestTutorial } from '../ui/Coach';
+import { HIRES } from '../ui/hires';
 import { Menu } from '../ui/Menu';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 import { clearedCount } from './LevelSelectScene';
@@ -17,13 +20,10 @@ export class TitleScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.charcoal).fadeIn(300);
-    this.add
-      .image(width / 2, height, 'tile-soil')
-      .setScale(60, 8)
-      .setAlpha(0.6);
+    burrow(this);
     const mole = this.add
       .image(width * 0.2, height * 0.62, 'mole-0')
-      .setScale(7)
+      .setScale(9 / HIRES)
       .setRotation(-0.3);
     if (!progress().reducedEffects)
       this.tweens.add({
@@ -35,7 +35,7 @@ export class TitleScene extends Phaser.Scene {
         ease: 'Sine.easeInOut',
       });
     // Always visible, not buried in MORE: a one-click way back to the rest of the studio.
-    new Button(this, 104, 34, 150, 34, '-80 STUDIOS', () => (window.location.href = '../'));
+    new Button(this, 122, 42, 200, 52, '-80 STUDIOS', () => (window.location.href = '../'));
     addCenteredText(this, 140, 'STARSTRUCK.', { ...TEXT_STYLES.display, fontSize: '96px' });
     addCenteredText(this, 220, 'It’s not what you see. It’s what you feel.', {
       ...TEXT_STYLES.hud,
@@ -52,6 +52,13 @@ export class TitleScene extends Phaser.Scene {
             progress().seenIntro
               ? this.scene.start('Level', { levelId: next.id })
               : this.scene.start('Intro'),
+        },
+        {
+          label: () => 'HOW TO PLAY',
+          action: () => {
+            requestTutorial('basics');
+            this.scene.start('Level', { levelId: 'level-1' });
+          },
         },
         { label: () => 'LEVELS', action: () => this.scene.start('LevelSelect') },
         {
@@ -71,9 +78,9 @@ export class TitleScene extends Phaser.Scene {
         { label: () => 'MORE', action: () => this.scene.start('More') },
       ],
       width / 2 + 120,
-      295,
+      284,
       520,
-      56,
+      52,
     );
     addCenteredText(this, height - 30, 'A Minus 80 Studios game', TEXT_STYLES.hint);
     sound.playSong('title');

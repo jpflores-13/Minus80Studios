@@ -64,7 +64,7 @@ export const ENDING_PAGES: EndingPage[] = [
   {
     title: 'Sniffing Underwater',
     body: [
-      'Star-nosed moles swim and hunt underwater too, and mammal noses supposedly can’t smell there — you can’t inhale water to carry scent to your nose the way you inhale air. But the star-nosed mole breathes out through its nose, forms a tiny bubble around a scent, and sniffs that bubble back in before it can float away, flicking it out five to ten times a second.',
+      'Star-nosed moles can smell underwater, using bubbles. They swim and hunt there too, and mammal noses supposedly can’t smell there — you can’t inhale water to carry scent to your nose the way you inhale air. But the star-nosed mole breathes out through its nose, forms a tiny bubble around a scent, and sniffs that bubble back in before it can float away, flicking it out five to ten times a second.',
       'BUBBLE SNIFF, the mechanic you used underwater in this game, is built directly on that: a real, measured behavior, not an invented ability.',
     ],
     research: [
@@ -77,7 +77,7 @@ export const ENDING_PAGES: EndingPage[] = [
   {
     title: 'What We Simplified',
     body: [
-      'The mole in this game sees a HUD, hears music, and chooses between labeled prey types — its real counterpart has no vision to speak of and makes every decision through touch and smell alone, far faster than any on-screen prompt.',
+      'The real mole has almost no vision. The mole in this game sees a HUD, hears music, and chooses between labeled prey types — its real counterpart has no vision to speak of and makes every decision through touch and smell alone, far faster than any on-screen prompt.',
       'Energy, timers, scoring, and the other playable characters (Noseferatu, Sherlock Moles, Molezilla, Sir Sniffs-a-Lot, The Starfather) are fiction, built for pacing and fun — not measurements of any real animal.',
     ],
   },
@@ -91,7 +91,7 @@ export const ENDING_PAGES: EndingPage[] = [
   {
     title: 'Explore the Research',
     body: [
-      'All four citations above link directly to PubMed.',
+      'The real papers are one tap away. All four citations above link directly to PubMed.',
       '[Further reading and a scientific reviewer: placeholders, pending review.]',
     ],
   },

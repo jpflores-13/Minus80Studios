@@ -10,18 +10,18 @@ export const level4: LevelConfig = {
   prompts: [
     {
       at: 'start',
-      text: 'The far wall opens onto water. You can swim it, but your breath runs out down there.',
+      text: 'Water ahead. Watch your air.',
     },
-    { at: 'firstTouch', text: 'A touch on land works the same as always.' },
-    { at: 'firstId', text: 'Soft and wriggly: food. Bite it once you are sure.' },
-    { at: 'firstSwim', text: 'In the water now — watch your air. Surface before it runs out.' },
+    { at: 'firstTouch', text: 'Feels the same in here.' },
+    { at: 'firstId', text: 'Food! Bite it.' },
+    { at: 'firstSwim', text: 'Breathe before you run out!' },
     {
       at: 'firstBubble',
-      text: 'SNIFF releases a bubble that seeks out the nearest unidentified scent and reports back.',
+      text: 'SNIFF finds things underwater.',
     },
-    { at: 'firstEat', text: 'Energy restored. Keep the combo alive if you can.' },
-    { at: 'firstDig', text: 'Soft soil gives way if you push into it.' },
-    { at: 'focus', text: 'FOCUS sharpens your closest ray — useful on land or in the water.' },
+    { at: 'firstEat', text: 'Yum!' },
+    { at: 'firstDig', text: 'Push soil to dig.' },
+    { at: 'focus', text: 'FOCUS works underwater too.' },
   ],
   stars: [1600, 2600, 3800],
   map: [

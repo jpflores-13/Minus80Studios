@@ -11,14 +11,14 @@ export const level5: LevelConfig = {
   prompts: [
     {
       at: 'start',
-      text: 'Water is rising behind you, from the bottom up. Find the way out before it catches you.',
+      text: 'The water is rising. Climb!',
     },
-    { at: 'firstTouch', text: 'Still worth knowing what you are passing.' },
-    { at: 'firstFlood', text: 'It is rising. Keep moving toward higher ground.' },
-    { at: 'firstSwim', text: 'Caught by the flood — you can still swim it, but watch your air.' },
-    { at: 'firstEat', text: 'Energy restored. You will need it for the climb.' },
-    { at: 'firstDig', text: 'A dug shortcut might be the faster way up.' },
-    { at: 'focus', text: 'FOCUS helps you confirm a path is clear before you commit to it.' },
+    { at: 'firstTouch', text: 'What was that?' },
+    { at: 'firstFlood', text: 'Higher! Faster!' },
+    { at: 'firstSwim', text: 'Swim, but watch your air.' },
+    { at: 'firstEat', text: 'Yum!' },
+    { at: 'firstDig', text: 'Dig a shortcut.' },
+    { at: 'focus', text: 'FOCUS to check the way.' },
   ],
   stars: [1200, 2000, 2800],
   map: [

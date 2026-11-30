@@ -16,9 +16,14 @@ import { SettingsScene } from './scenes/SettingsScene';
 import { SplashScene } from './scenes/SplashScene';
 import { TitleScene } from './scenes/TitleScene';
 import { WormageddonResultsScene } from './scenes/WormageddonResultsScene';
+import { CoachScene, trackInput } from './ui/Coach';
+import { watchPerformance } from './ui/fx';
+import { installKeyFix } from './ui/keys';
 import { installTextScaling } from './ui/textScaling';
 
 installTextScaling(textScale);
+installKeyFix();
+trackInput();
 
 const game = new Phaser.Game(
   createGameConfig('game-container', [
@@ -36,8 +41,12 @@ const game = new Phaser.Game(
     ResultsScene,
     WormageddonResultsScene,
     EndingScene,
+    CoachScene,
   ]),
 );
+
+watchPerformance(game);
+if (import.meta.env.DEV) (window as unknown as { __game?: Phaser.Game }).__game = game;
 
 game.events.once(Phaser.Core.Events.READY, () => {
   game.canvas.setAttribute('role', 'application');

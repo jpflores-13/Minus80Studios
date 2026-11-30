@@ -7,6 +7,8 @@ import { DID_YOU_KNOW, randomQuickFact } from '../content/science';
 import { getLevel, LEVELS } from '../levels';
 import { stars, type GameState } from '../systems/game';
 import { announce } from '../ui/announce';
+import { burrow } from '../render/burrow';
+import { burst } from '../ui/fx';
 import { Menu } from '../ui/Menu';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 
@@ -21,6 +23,12 @@ export class ResultsScene extends Phaser.Scene {
     const st = stars(s);
     const { width } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.charcoal);
+    burrow(this);
+    if (won)
+      burst(this, width / 2, 160, [PALETTE.amber, PALETTE.coral, 0xffffff], 70, {
+        speed: 440,
+        life: 1200,
+      });
     const old = progress().best[data.levelId];
     if (won && (!old || s.score > old.score))
       saveProgress({
@@ -60,18 +68,16 @@ export class ResultsScene extends Phaser.Scene {
         ...TEXT_STYLES.display,
         fontSize: '64px',
       });
-    const lines = [
-      `Score            ${s.score}`,
-      `Worms eaten      ${s.eaten.worm ?? 0}`,
-      `Best combo       ${s.bestCombo}`,
-      `Wrong bites      ${s.wrongBites}`,
-      `Energy left      ${Math.round(s.energy)}`,
-      `Time             ${Math.floor(s.time)}s`,
-    ];
-    this.add.text(width / 2 - 200, 230, lines.join('\n'), { ...TEXT_STYLES.hud, lineSpacing: 10 });
+    addCenteredText(this, 275, `${s.score}`, { ...TEXT_STYLES.display, fontSize: '88px' });
+    addCenteredText(
+      this,
+      355,
+      `worms ${s.eaten.worm ?? 0}     best ×${s.bestCombo}`,
+      TEXT_STYLES.hud,
+    );
     if (newAchievements.length) {
       const names = newAchievements.map((id) => ACHIEVEMENTS[id].name.toUpperCase());
-      addCenteredText(this, 420, `ACHIEVEMENT UNLOCKED: ${names.join(', ')}`, {
+      addCenteredText(this, 420, `★ ${names.join(', ')}`, {
         ...TEXT_STYLES.hud,
         fontSize: '20px',
         color: PALETTE.textMint,
@@ -80,15 +86,15 @@ export class ResultsScene extends Phaser.Scene {
     }
     const fact = randomQuickFact(Math.floor(s.time * 1000) + s.score);
     addCenteredText(this, 480, `${DID_YOU_KNOW} ${fact}`, {
-      ...TEXT_STYLES.small,
+      ...TEXT_STYLES.body,
       color: PALETTE.textDim,
-      wordWrap: { width: width - 160 },
+      wordWrap: { width: width - 200 },
       align: 'center',
     });
     const again = () => this.scene.start('Level', { levelId: data.levelId });
     const next = LEVELS.find((l) => l.number === getLevel(data.levelId).number + 1);
     const items = [
-      { label: () => 'PLAY AGAIN (R)', action: again },
+      { label: () => 'PLAY AGAIN', action: again },
       ...(won && next
         ? [
             {

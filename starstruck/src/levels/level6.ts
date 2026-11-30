@@ -32,27 +32,27 @@ export const level6: LevelConfig = {
   prompts: [
     {
       at: 'start',
-      text: 'Everything you have learned, in one warren. And you are not the only hunter in it.',
+      text: 'You are not the only hunter.',
     },
-    { at: 'firstTouch', text: 'Touch it more than once before you trust what it is.' },
-    { at: 'firstId', text: 'Soft and wriggly: food. Bite it once you are sure.' },
-    { at: 'firstRock', text: 'Hard and still is never worth a bite.' },
+    { at: 'firstTouch', text: 'Touch twice.' },
+    { at: 'firstId', text: 'Food! Bite it.' },
+    { at: 'firstRock', text: 'Not food.' },
     {
       at: 'firstPredator',
-      text: 'Something big just hit you. It patrols until it notices you, then it will not stop.',
+      text: 'A hunter! Get away!',
     },
     {
       at: 'firstSwim',
-      text: 'Water again — mind your air, and SNIFF for what you cannot easily touch.',
+      text: 'Water. SNIFF it out.',
     },
-    { at: 'firstBubble', text: 'A bubble just reported back on something underwater.' },
-    { at: 'firstEat', text: 'Energy restored. Keep the combo alive if you can.' },
-    { at: 'firstDig', text: 'Soft soil gives way if you push into it.' },
+    { at: 'firstBubble', text: 'Your bubble found something.' },
+    { at: 'firstEat', text: 'Yum!' },
+    { at: 'firstDig', text: 'Push soil to dig.' },
     {
       at: 'focus',
-      text: 'FOCUS sharpens ray 11 — your best tool for telling threat from food at a glance.',
+      text: 'FOCUS tells threat from food.',
     },
-    { at: 'special', text: 'Special charged. Use it when it matters most.' },
+    { at: 'special', text: 'Special ready!' },
   ],
   stars: [2200, 3600, 5200],
   map: [

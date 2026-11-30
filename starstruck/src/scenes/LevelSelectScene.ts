@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { burrow } from '../render/burrow';
 import { CHARACTER_ORDER, CHARACTERS, unlockedCharacters } from '../content/characters';
 import { PALETTE } from '../config/gameConfig';
 import { progress, saveProgress } from '../config/progress';
@@ -20,6 +21,7 @@ export class LevelSelectScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.setBackgroundColor(PALETTE.charcoal);
+    burrow(this);
     const { width, height } = this.scale;
     const cleared = clearedCount();
     addCenteredText(this, 60, 'LEVELS', TEXT_STYLES.title);

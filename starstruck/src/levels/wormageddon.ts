@@ -13,14 +13,14 @@ export const wormageddon: LevelConfig = {
   prompts: [
     {
       at: 'start',
-      text: 'No way to win this one. Eat, dig and swim for as long as you can survive.',
+      text: 'Survive as long as you can!',
     },
-    { at: 'firstEat', text: 'Keep eating. More food keeps turning up the longer you last.' },
+    { at: 'firstEat', text: 'Keep eating!' },
     {
       at: 'firstPredator',
-      text: 'Something new is loose in here. More of these will show up over time.',
+      text: 'Something new is in here…',
     },
-    { at: 'special', text: 'Special charged. Spend it when it matters.' },
+    { at: 'special', text: 'Special ready!' },
   ],
   stars: [0, 0, 0],
   map: [

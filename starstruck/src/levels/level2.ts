@@ -10,21 +10,21 @@ export const level2: LevelConfig = {
   prompts: [
     {
       at: 'start',
-      text: 'Pebbles and roots feel almost like prey at a glance. Touch things more than once before biting.',
+      text: 'Lookalikes! Touch twice before you bite.',
     },
-    { at: 'firstTouch', text: 'A first touch is a guess. A second touch is a fact.' },
-    { at: 'firstId', text: 'Soft and wriggly: food. Press SPACE (or BITE) once you are sure.' },
+    { at: 'firstTouch', text: 'Touch again to be sure.' },
+    { at: 'firstId', text: 'Food! Bite it.' },
     {
       at: 'firstRock',
-      text: 'Rough and still: a pebble, not a worm. Easy to mistake for one from a distance.',
+      text: 'Just a pebble.',
     },
-    { at: 'firstEat', text: 'Got it! Keep your bites coming for a bigger combo.' },
-    { at: 'firstDig', text: 'Soft soil gives way if you push into it.' },
+    { at: 'firstEat', text: 'Yum! Keep going.' },
+    { at: 'firstDig', text: 'Push soil to dig.' },
     {
       at: 'focus',
-      text: 'Hold SHIFT (or FOCUS) to slow down and sharpen ray 11 — the fastest way to settle a close call.',
+      text: 'FOCUS settles close calls.',
     },
-    { at: 'firstCombo', text: 'A combo stacks your score. One wrong bite resets it to zero.' },
+    { at: 'firstCombo', text: 'One wrong bite ends a combo.' },
   ],
   stars: [1400, 2300, 3400],
   map: [

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { burrow } from '../render/burrow';
 import { sound } from '../audio/Sound';
 import { PALETTE } from '../config/gameConfig';
 import { toggleFullscreen } from '../ui/fullscreen';
@@ -16,6 +17,7 @@ export class MoreScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.charcoal).fadeIn(200);
+    burrow(this);
     addCenteredText(this, 110, 'MORE', TEXT_STYLES.title);
     new Menu(
       this,

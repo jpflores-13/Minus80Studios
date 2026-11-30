@@ -10,20 +10,20 @@ export const level3: LevelConfig = {
   prompts: [
     {
       at: 'start',
-      text: 'Chain four bites without a miss or a long pause. Speed over caution, this time.',
+      text: 'Four bites in a row. Go!',
     },
-    { at: 'firstTouch', text: 'No time to double-check everything. Trust a strong, clear touch.' },
-    { at: 'firstId', text: 'Soft and wriggly: food. Bite it and keep moving.' },
-    { at: 'firstRock', text: 'A pebble breaks your combo. Steer wide of anything hard and still.' },
-    { at: 'firstEat', text: 'One down. Keep the rhythm going.' },
-    { at: 'firstDig', text: 'A dug shortcut saves more time than it costs — if you commit to it.' },
+    { at: 'firstTouch', text: 'Trust a clear touch.' },
+    { at: 'firstId', text: 'Food! Bite and move.' },
+    { at: 'firstRock', text: 'Pebbles break your combo.' },
+    { at: 'firstEat', text: 'One down!' },
+    { at: 'firstDig', text: 'Dig a shortcut.' },
     {
       at: 'focus',
-      text: 'FOCUS slows you down, but a wrong bite costs more than the half-second does.',
+      text: 'FOCUS if unsure.',
     },
     {
       at: 'firstCombo',
-      text: 'That combo multiplier only grows if you keep landing bites quickly.',
+      text: 'Faster bites, bigger combo.',
     },
   ],
   stars: [900, 1500, 2300],
