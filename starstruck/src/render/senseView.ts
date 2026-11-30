@@ -31,10 +31,7 @@ function drawMark(
 ): void {
   const c = MARK_COLOR[material] ?? PALETTE.white;
   const s = big ? 1.5 : 1;
-  g.fillStyle(c, a * 0.22)
-    .fillCircle(x, y, 6 * s)
-    .fillStyle(c, a * 0.16)
-    .fillCircle(x, y, 10 * s);
+  g.fillStyle(c, a * 0.06).fillCircle(x, y, 5 * s);
   g.fillStyle(c, a).lineStyle(1.5, c, a);
   switch ((OBJECTS[material as Material]?.mark ?? material) as string) {
     case 'soft':

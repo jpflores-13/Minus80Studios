@@ -837,7 +837,7 @@ export function describeObjective(s: GameState): string {
   if (o.kind === 'eat') {
     const got = o.materials.reduce((n, m) => n + (s.eaten[m] ?? 0), 0);
     const names = o.materials.map((m) => OBJECTS[m].name).join('/');
-    return `${names.toUpperCase()}S ${got}/${o.count}`;
+    return `${o.materials.length > 1 ? 'FOOD' : `${names.toUpperCase()}S`} ${got}/${o.count}`;
   }
   if (o.kind === 'combo') return `BEST COMBO ${s.bestCombo}/${o.target}`;
   if (o.kind === 'endless') return `SURVIVED ${Math.floor(s.time)}S`;
