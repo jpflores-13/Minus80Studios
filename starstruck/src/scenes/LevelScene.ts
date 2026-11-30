@@ -99,13 +99,11 @@ export class LevelScene extends Phaser.Scene {
         );
       }
     this.edges.clear();
-    const open = (tx: number, ty: number) =>
-      tx >= 0 &&
-      ty >= 0 &&
-      tx < s.cols &&
-      ty < s.rows &&
-      s.soil[ty * s.cols + tx] !== 'soil' &&
-      s.soil[ty * s.cols + tx] !== 'rock';
+    const open = (tx: number, ty: number) => {
+      const soil =
+        tx >= 0 && ty >= 0 && tx < s.cols && ty < s.rows ? s.soil[ty * s.cols + tx] : undefined;
+      return soil === 'tunnel' || soil === 'water';
+    };
     // Soft shade along tunnel walls.
     for (let ty = 0; ty < s.rows; ty++)
       for (let tx = 0; tx < s.cols; tx++) {
