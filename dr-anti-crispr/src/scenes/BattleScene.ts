@@ -20,7 +20,10 @@ import {
   type WorldEvent,
 } from '../systems/world';
 import { announce } from '../ui/announce';
+import { hostInterior } from '../render/host';
 import { Button } from '../ui/Button';
+import { shouldPlayTutorial, startCoach } from '../ui/Coach';
+import { burst, fxBudget, light, ring, shake } from '../ui/fx';
 import { TEXT_STYLES } from '../ui/text';
 
 const SCALE = 3;
@@ -64,6 +67,10 @@ export class BattleScene extends Phaser.Scene {
   private wantCloud = false;
   private wantReinforce = false;
   private padPrev = { a: false, b: false, start: false };
+  private aura!: Phaser.GameObjects.Image;
+  private shotGlow: Phaser.GameObjects.Image[] = [];
+  private trail = 0;
+  private teaching = false;
   private ended = false;
   private lastHp = 100;
 
@@ -85,58 +92,75 @@ export class BattleScene extends Phaser.Scene {
     this.upgradeUi = [];
     this.drag = null;
     this.lastHp = 100;
+    this.shotGlow = [];
+    this.teaching = false;
 
     this.drawBackground();
     this.gfx = this.add.graphics().setDepth(6);
+    this.aura = light(this, 0, 0, PALETTE.gold, 110, 0.4).setDepth(9);
     this.hero = this.add.image(0, 0, 'doc-4-0').setScale(SCALE).setDepth(10);
     this.buildHud();
     this.buildInput();
     sound.playSong('stage');
+    this.maybeTutorial();
     announce(
       `${this.mode === 'daily' ? 'Daily challenge' : this.mode === 'endless' ? 'Endless survival' : 'Campaign'}. Move to dodge. You fire on your own. Keep your genome intact.`,
     );
+  }
+
+  /** First run: the genome cannot be hurt until the player has moved and stopped two machines. */
+  private maybeTutorial(): void {
+    if (!shouldPlayTutorial('basics')) return;
+    this.teaching = true;
+    const w = this.world;
+    const at = { x: w.hero.x, y: w.hero.y };
+    const { width, height } = this.scale;
+    const foe = () => {
+      const e = w.enemies
+        .live()
+        .filter((q) => q.state === 'active' && q.y > FIELD.top)
+        .sort((a, b) => Math.abs(a.x - w.hero.x) - Math.abs(b.x - w.hero.x))[0];
+      return e ? { x: e.x, y: e.y, r: 46 } : null;
+    };
+    startCoach(this, {
+      id: 'basics',
+      edge: 'bottom',
+      offset: height * 0.3,
+      skipAt: { x: width - 20, y: 150 },
+      steps: [
+        {
+          text: { touch: 'Drag to move', keys: 'Drag, or use the arrows', pad: 'Stick to move' },
+          target: () => ({ x: w.hero.x, y: w.hero.y, r: 62 }),
+          done: () => Math.hypot(w.hero.x - at.x, w.hero.y - at.y) > 90,
+        },
+        {
+          text: 'You fire by yourself. Line one up!',
+          target: foe,
+          done: () => w.stats.inhibited >= 1,
+        },
+        { text: 'Dodge and hit another!', target: foe, done: () => w.stats.inhibited >= 3 },
+      ],
+      onEnd: () => (this.teaching = false),
+    });
   }
 
   // ---------- setup ----------
 
   private drawBackground(): void {
     const { width, height } = this.scale;
-    const reduced = progress().reducedEffects;
+    hostInterior(this);
+    // the cell membrane on both sides: a double row of round lipid heads
     const bg = this.add.graphics().setDepth(-10);
-    bg.fillGradientStyle(PALETTE.navy, PALETTE.navy, PALETTE.purple, PALETTE.purple, 1).fillRect(
-      0,
-      0,
-      width,
-      height,
-    );
-    // the cell membrane on both sides: a bead-and-tail lipid edge
     for (const side of [0, 1]) {
       const x = side ? width - FIELD.wall : 0;
-      bg.fillStyle(0x3d2a6e, 1).fillRect(x, 0, FIELD.wall, height);
-      for (let y = 0; y < height; y += 12) {
-        const bx = side ? x + 4 : x + FIELD.wall - 4;
-        bg.fillStyle(0x8a6cc4, 1).fillCircle(bx, y, 4);
-      }
-    }
-    for (let i = 0; i < 40; i++) {
-      const s = this.add
-        .image(
-          Phaser.Math.Between(40, width - 40),
-          Phaser.Math.Between(FIELD.top, height),
-          Phaser.Math.RND.pick(['speck', 'plasmid']),
-        )
-        .setScale(Phaser.Math.Between(2, 4))
-        .setDepth(-9)
-        .setAlpha(0.6);
-      if (!reduced)
-        this.tweens.add({
-          targets: s,
-          y: s.y + 60,
-          duration: Phaser.Math.Between(4000, 9000),
-          yoyo: true,
-          repeat: -1,
-          ease: 'Sine.easeInOut',
-        });
+      bg.fillStyle(0x2a1a5a, 0.9).fillRect(x, 0, FIELD.wall, height);
+      for (let y = 0; y < height; y += 13)
+        for (const inner of [0, 1]) {
+          const bx = side ? x + (inner ? FIELD.wall - 5 : 5) : x + (inner ? 5 : FIELD.wall - 5);
+          bg.fillStyle(0x5a3fa8, 1).fillCircle(bx, y + 1.5, 6);
+          bg.fillStyle(inner ? 0x8a6cd4 : 0xc59bff, 1).fillCircle(bx - 1, y, 4.6);
+          bg.fillStyle(0xffffff, 0.5).fillCircle(bx - 2, y - 1.4, 1.4);
+        }
     }
   }
 
@@ -149,7 +173,7 @@ export class BattleScene extends Phaser.Scene {
       .setOrigin(1, 0)
       .setDepth(41);
     this.weaponText = this.add
-      .text(20, 108, '', { ...TEXT_STYLES.hud, fontSize: '15px', color: PALETTE.textMint })
+      .text(20, 108, '', { ...TEXT_STYLES.hud, fontSize: '18px', color: PALETTE.textMint })
       .setDepth(41);
     this.banner = this.add
       .text(width / 2, height * 0.38, '', {
@@ -214,6 +238,7 @@ export class BattleScene extends Phaser.Scene {
       kb.on('keydown-SPACE', () => (this.wantReinforce = true));
       kb.on('keydown-E', () => (this.wantCloud = true));
       kb.on('keydown-SHIFT', () => (this.wantCloud = true));
+      kb.on('keydown-R', () => this.scene.restart({ mode: this.mode }));
       kb.on('keydown-ESC', () => this.pause());
       kb.on('keydown-P', () => this.pause());
       kb.on('keydown', (e: KeyboardEvent) => {
@@ -281,6 +306,7 @@ export class BattleScene extends Phaser.Scene {
       let input = this.readInput();
       while (this.acc >= STEP && w.phase === 'playing') {
         this.acc -= STEP;
+        if (this.teaching) w.hero.integrity = w.hero.max;
         this.handle(stepWorld(w, input, STEP));
         input = { ...input, reinforce: false, cloud: false };
       }
@@ -289,7 +315,7 @@ export class BattleScene extends Phaser.Scene {
       this.ended = true;
       sound.stopSong();
       sound.play(w.phase === 'won' ? 'win' : 'lose');
-      this.flashBanner(w.phase === 'won' ? 'HOST TAKEN OVER!' : 'GENOME DESTROYED');
+      this.flashBanner(w.phase === 'won' ? 'HOST TAKEN OVER!' : 'GENOME LOST');
       this.time.delayedCall(1800, () => this.scene.start('Results', { mode: this.mode, world: w }));
     }
     this.draw(time);
@@ -304,7 +330,7 @@ export class BattleScene extends Phaser.Scene {
     if (!newly.length) return;
     saveProgress({ encountered: [...progress().encountered, ...newly] });
     const names = newly.map((k) => ENEMIES[k].name);
-    this.newEnemyText.setText(`FIRST SIGHTING: ${names.join(', ')}`).setAlpha(1);
+    this.newEnemyText.setText(`NEW! ${names.join(', ')}`).setAlpha(1);
     this.tweens.add({ targets: this.newEnemyText, alpha: 0, delay: 2600, duration: 500 });
     announce(`First sighting: ${names.join(', ')}.`);
   }
@@ -317,6 +343,12 @@ export class BattleScene extends Phaser.Scene {
           sound.play(e.boss ? 'stop' : 'pickup');
           if (e.boss) {
             if (!reduced) this.cameras.main.flash(200, 160, 255, 220);
+            burst(this, e.x, e.y, [PALETTE.gold, PALETTE.mint, 0xffffff], 70, {
+              speed: 480,
+              life: 1100,
+              depth: 9,
+            });
+            shake(this, 260, 0.01);
             announce(`${ENEMIES[e.kind].name} shut down!`);
           }
           this.puff(e.x, e.y, e.effect);
@@ -372,8 +404,10 @@ export class BattleScene extends Phaser.Scene {
     this.banner.setText(sub ? `${text}\n\n` : text).setAlpha(1);
     const subText = sub
       ? this.add
-          .text(this.scale.width / 2, this.scale.height * 0.38 + 70, sub, {
+          .text(this.scale.width / 2, this.scale.height * 0.38 + 90, sub, {
             ...TEXT_STYLES.body,
+            fontSize: '32px',
+            fontStyle: 'bold',
             align: 'center',
             wordWrap: { width: 600 },
           })
@@ -404,18 +438,9 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private puff(x: number, y: number, effect: string): void {
-    if (progress().reducedEffects) return;
-    const ring = this.add
-      .circle(x, y, 10, 0, 0)
-      .setStrokeStyle(4, effect === 'frozen' ? 0xd0f4ff : PALETTE.turquoise)
-      .setDepth(9);
-    this.tweens.add({
-      targets: ring,
-      radius: 50,
-      alpha: 0,
-      duration: 400,
-      onComplete: () => ring.destroy(),
-    });
+    const color = effect === 'frozen' ? 0xd0f4ff : PALETTE.turquoise;
+    ring(this, x, y, color, 52, 9);
+    burst(this, x, y, [color, PALETTE.gold, 0xffffff], 18, { speed: 230, depth: 9 });
   }
 
   private miss(x: number, y: number): void {
@@ -470,6 +495,26 @@ export class BattleScene extends Phaser.Scene {
     const tier = Math.max(0, Math.min(4, Math.ceil((h.integrity / h.max) * 4)));
     this.hero.setTexture(`doc-${tier}-${Math.floor(time / 180) % 2}`).setPosition(h.x, h.y);
     this.hero.setTint(h.hurtFlash > 0 ? 0xff8095 : 0xffffff);
+    this.aura.setPosition(h.x, h.y).setTint(tier > 1 ? PALETTE.gold : PALETTE.red);
+    if (fxBudget() > 0 && time > this.trail) {
+      this.trail = time + 45;
+      const t = light(
+        this,
+        h.x + (Math.random() - 0.5) * 16,
+        h.y + 46,
+        PALETTE.turquoise,
+        16,
+        0.6,
+      ).setDepth(8);
+      this.tweens.add({
+        targets: t,
+        y: t.y + 44,
+        alpha: 0,
+        scale: 0,
+        duration: 380,
+        onComplete: () => t.destroy(),
+      });
+    }
     if (h.shield > 0) g.lineStyle(3, 0x7fb0ff, 0.9).strokeCircle(h.x, h.y, 50);
 
     const obs = w.obstacles.live();
@@ -558,6 +603,13 @@ export class BattleScene extends Phaser.Scene {
           .setPosition(s.x, s.y)
           .setRotation(Math.atan2(s.vy, s.vx) + Math.PI / 2);
     });
+    while (this.shotGlow.length < shots.length)
+      this.shotGlow.push(light(this, 0, 0, PALETTE.mint, 26, 0.55).setDepth(7));
+    this.shotGlow.forEach((gl, i) => {
+      const sh = shots[i];
+      gl.setVisible(!!sh);
+      if (sh) gl.setPosition(sh.x, sh.y);
+    });
     this.drawHost(g, enemies, time);
     this.pool(this.allySprites, w.allies.length, 9).forEach((img, i) => {
       const a = w.allies[i];
@@ -599,7 +651,7 @@ export class BattleScene extends Phaser.Scene {
     g.fillStyle(PALETTE.ink, 0.75).fillRect(0, 0, width, FIELD.top - 36);
     // genome integrity: a strand that shortens, with the number beside it
     const frac = w.hero.integrity / w.hero.max;
-    g.fillStyle(0x2a1b4d, 1).fillRect(20, 58, 360, 22);
+    g.fillStyle(0x2a1b4d, 1).fillRoundedRect(20, 58, 360, 22, 11);
     g.fillStyle(frac > 0.5 ? PALETTE.mint : frac > 0.25 ? PALETTE.gold : PALETTE.red, 1).fillRect(
       20,
       58,
@@ -608,35 +660,23 @@ export class BattleScene extends Phaser.Scene {
     );
     for (let x = 28; x < 20 + 360 * frac; x += 16)
       g.fillStyle(PALETTE.ink, 0.35).fillRect(x, 60, 3, 18);
-    g.lineStyle(2, PALETTE.gold, 1).strokeRect(20, 58, 360, 22);
-    this.hudText.setText(`GENOME ${Math.ceil(w.hero.integrity)}%`);
-    const waves = w.mode === 'campaign' ? `WAVE ${w.wave.number}/8` : `WAVE ${w.wave.number}`;
+    g.lineStyle(2, PALETTE.gold, 1).strokeRoundedRect(20, 58, 360, 22, 11);
+    this.hudText.setText(`${Math.ceil(w.hero.integrity)}%`);
+    const waves = w.mode === 'campaign' ? `${w.wave.number}/8` : `WAVE ${w.wave.number}`;
     const left = Math.max(0, Math.ceil(w.wave.duration - w.waveTime));
-    this.waveText.setText(`${waves}  ${left}s\nSCORE ${w.score}`);
-    this.weaponText.setText(`ARMED: ${w.equipped.map((id) => WEAPONS[id].name).join(' · ')}`);
+    this.waveText.setText(`${w.score}\n${waves}  ${left}s`);
+    this.weaponText.setText(w.equipped.map((id) => WEAPONS[id].name).join('  '));
 
     // special buttons with charge / cooldown shown as a fill and as text
     const ready = cloudReady(w);
     const cloudLocked = w.stats.wavesCleared < CLOUD.unlockAfter;
     this.cloudBtn
-      .setText(
-        cloudLocked
-          ? 'ACR CLOUD\n(locked)'
-          : ready
-            ? 'ACR CLOUD\nREADY (E)'
-            : `ACR CLOUD\n${Math.ceil(w.cloudCooldown)}s`,
-      )
+      .setText(cloudLocked ? '🔒' : ready ? 'CLOUD' : `${Math.ceil(w.cloudCooldown)}s`)
       .setEnabled(ready);
     const rUnlocked = reinforcementsUnlocked(w);
     const full = w.charge >= REINFORCEMENTS.charge;
     this.reinforceBtn
-      .setText(
-        !rUnlocked
-          ? 'REINFORCE\n(locked)'
-          : full
-            ? 'REINFORCE\nREADY (SPACE)'
-            : `REINFORCE\n${Math.floor(w.charge)}%`,
-      )
+      .setText(!rUnlocked ? '🔒' : full ? 'HELP!' : `${Math.floor(w.charge)}%`)
       .setEnabled(rUnlocked && full && w.allyTime <= 0);
   }
 
@@ -669,7 +709,7 @@ export class BattleScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(71);
     const note = this.add
-      .text(width / 2, 270, 'Arcade upgrades: game mechanics, not real biology.', {
+      .text(width / 2, 270, '(game mechanic, not biology)', {
         ...TEXT_STYLES.hint,
       })
       .setOrigin(0.5)
@@ -691,7 +731,7 @@ export class BattleScene extends Phaser.Scene {
         0x3d2a6e,
       );
       b.bg.setDepth(72).setStrokeStyle(3, color);
-      b.label.setDepth(73).setFontSize(20).setWordWrapWidth(560);
+      b.label.setDepth(73).setFontSize(24).setWordWrapWidth(560);
       this.upgradeButtons.push(b);
       this.upgradeUi.push(b);
       if (!reduced) {

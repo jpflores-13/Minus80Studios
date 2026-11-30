@@ -5,6 +5,9 @@ import { progress, saveProgress } from '../config/progress';
 import { dailySeed } from '../content/waves';
 import { DIFFICULTY, type Difficulty } from '../systems/world';
 import { Button } from '../ui/Button';
+import { hostInterior } from '../render/host';
+import { requestTutorial } from '../ui/Coach';
+import { light } from '../ui/fx';
 import { Menu } from '../ui/Menu';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 
@@ -18,8 +21,10 @@ export class TitleScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.night).fadeIn(300);
+    hostInterior(this);
+    light(this, width / 2, 380, PALETTE.gold, 240, 0.5);
     const reduced = progress().reducedEffects;
-    const doc = this.add.image(width / 2, 380, 'doc-4-0').setScale(7);
+    const doc = this.add.image(width / 2, 380, 'doc-4-0').setScale(9);
     if (!reduced)
       this.tweens.add({
         targets: doc,
@@ -30,7 +35,7 @@ export class TitleScene extends Phaser.Scene {
         ease: 'Sine.easeInOut',
       });
     // Always visible, not buried in MORE: a one-click way back to the rest of the studio.
-    new Button(this, 104, 34, 150, 34, '-80 STUDIOS', () => (window.location.href = '../'));
+    new Button(this, 122, 42, 200, 52, '-80 STUDIOS', () => (window.location.href = '../'));
     addCenteredText(this, 110, 'DR. ANTI-CRISPR', { ...TEXT_STYLES.display, fontSize: '64px' });
     addCenteredText(this, 175, 'One phage. An entire army.', {
       ...TEXT_STYLES.hud,
@@ -44,6 +49,13 @@ export class TitleScene extends Phaser.Scene {
         {
           label: () => `CAMPAIGN${best.bestCampaign ? `  (best ${best.bestCampaign})` : ''}`,
           action: () => this.scene.start('Battle', { mode: 'campaign' }),
+        },
+        {
+          label: () => 'HOW TO PLAY',
+          action: () => {
+            requestTutorial('basics');
+            this.scene.start('Battle', { mode: 'campaign' });
+          },
         },
         {
           label: () => `ENDLESS SURVIVAL${best.bestEndless ? `  (best ${best.bestEndless})` : ''}`,
@@ -66,9 +78,9 @@ export class TitleScene extends Phaser.Scene {
         { label: () => 'MORE', action: () => this.scene.start('More') },
       ],
       width / 2,
-      600,
+      620,
       560,
-      78,
+      72,
     );
     addCenteredText(this, height - 36, 'A Minus 80 Studios game', TEXT_STYLES.hint);
     sound.playSong('title');

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { hostInterior } from '../render/host';
 import { sound } from '../audio/Sound';
 import { PALETTE } from '../config/gameConfig';
 import { progress, saveProgress } from '../config/progress';
@@ -15,6 +16,7 @@ export class SettingsScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.night);
+    hostInterior(this);
     addCenteredText(this, 120, 'SETTINGS', TEXT_STYLES.title);
     new Menu(
       this,

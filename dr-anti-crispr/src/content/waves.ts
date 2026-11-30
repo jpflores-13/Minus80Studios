@@ -52,7 +52,7 @@ export const CAMPAIGN: WaveDef[] = [
   {
     number: 1,
     name: 'Infiltration',
-    intro: 'The host is throwing its defences at you! Move to dodge. You fire on your own.',
+    intro: 'Dodge!',
     duration: 32,
     obstacleRate: 0,
     crowding: false,
@@ -62,7 +62,7 @@ export const CAMPAIGN: WaveDef[] = [
   {
     number: 2,
     name: 'Detection',
-    intro: 'More Cutters, and Stalkers that come at you from the sides.',
+    intro: 'From the sides!',
     duration: 40,
     obstacleRate: 0,
     crowding: false,
@@ -77,7 +77,7 @@ export const CAMPAIGN: WaveDef[] = [
   {
     number: 3,
     name: 'Molecular Traffic',
-    intro: 'Crowded in here. Ribosomes drift past, block your shots and push you aside.',
+    intro: 'It’s crowded in here!',
     duration: 42,
     obstacleRate: 0.35,
     crowding: true,
@@ -91,7 +91,7 @@ export const CAMPAIGN: WaveDef[] = [
   {
     number: 4,
     name: 'Immune Response',
-    intro: 'Formations, and something very big. Watch for its warning line.',
+    intro: 'Something big…',
     duration: 60,
     obstacleRate: 0.15,
     crowding: false,
@@ -103,7 +103,7 @@ export const CAMPAIGN: WaveDef[] = [
   {
     number: 5,
     name: 'Reinforcements',
-    intro: 'Your charge bar is live. When it’s full, call in reinforcements!',
+    intro: 'Reinforcements ready soon!',
     duration: 42,
     obstacleRate: 0.2,
     crowding: false,
@@ -118,7 +118,7 @@ export const CAMPAIGN: WaveDef[] = [
   {
     number: 6,
     name: 'Counterattack',
-    intro: 'Twin Blades and Shredders. Your first weapons won’t touch them.',
+    intro: 'New weapons needed!',
     duration: 46,
     obstacleRate: 0.2,
     crowding: true,
@@ -132,7 +132,7 @@ export const CAMPAIGN: WaveDef[] = [
   {
     number: 7,
     name: 'The Arms Race',
-    intro: 'A Commander keeps changing the attack. Take it out early.',
+    intro: 'Stop the Commander!',
     duration: 50,
     obstacleRate: 0.25,
     crowding: true,
@@ -147,7 +147,7 @@ export const CAMPAIGN: WaveDef[] = [
   {
     number: 8,
     name: 'Host Takeover',
-    intro: 'Everything at once. Survive, and shut down the Prime.',
+    intro: 'Everything at once!',
     duration: 75,
     obstacleRate: 0.25,
     crowding: true,

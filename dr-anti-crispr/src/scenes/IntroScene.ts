@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { hostInterior } from '../render/host';
 import { sound } from '../audio/Sound';
 import { ENEMIES } from '../content/arsenal';
 import { PALETTE } from '../config/gameConfig';
@@ -19,6 +20,7 @@ export class IntroScene extends Phaser.Scene {
     const { width, height } = this.scale;
     const reduced = progress().reducedEffects;
     this.cameras.main.setBackgroundColor(PALETTE.night);
+    hostInterior(this);
     // the bacterial surface: a long curved membrane
     const g = this.add.graphics();
     g.fillStyle(0x3d2a6e, 1).fillEllipse(width / 2, height + 300, width * 2.4, 1000);

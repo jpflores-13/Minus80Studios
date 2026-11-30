@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { hostInterior } from '../render/host';
 import { sound } from '../audio/Sound';
 import { BESTIARY_ORDER } from '../content/bestiary';
 import { PALETTE } from '../config/gameConfig';
@@ -18,6 +19,7 @@ export class MoreScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.night).fadeIn(200);
+    hostInterior(this);
     addCenteredText(this, 160, 'MORE', TEXT_STYLES.title);
     new Menu(
       this,

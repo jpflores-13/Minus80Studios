@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
 import { sound } from '../audio/Sound';
-import { WEAPONS, WEAPON_ORDER } from '../content/arsenal';
 import { PALETTE } from '../config/gameConfig';
 import { progress, saveProgress } from '../config/progress';
 import { DID_YOU_KNOW, randomQuickFact } from '../content/science';
 import { finalScore, type Mode, type World } from '../systems/world';
 import { announce } from '../ui/announce';
+import { hostInterior } from '../render/host';
+import { burst } from '../ui/fx';
 import { Menu } from '../ui/Menu';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 
@@ -21,6 +22,12 @@ export class ResultsScene extends Phaser.Scene {
     const sc = finalScore(w);
     const { width } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.night);
+    hostInterior(this);
+    if (won)
+      burst(this, width / 2, 190, [PALETTE.mint, PALETTE.gold, 0xffffff], 80, {
+        speed: 480,
+        life: 1200,
+      });
     const p = progress();
     let best = false;
     if (data.mode === 'campaign' && sc.total > p.bestCampaign) {
@@ -37,7 +44,7 @@ export class ResultsScene extends Phaser.Scene {
     }
     if (won && data.mode === 'campaign') saveProgress({ campaignWon: true });
 
-    addCenteredText(this, 120, won ? 'HOST TAKEN OVER!' : 'GENOME DESTROYED', {
+    addCenteredText(this, 120, won ? 'HOST TAKEN OVER!' : 'GENOME LOST', {
       ...TEXT_STYLES.title,
       color: won ? PALETTE.textMint : PALETTE.textRed,
     });
@@ -45,30 +52,16 @@ export class ResultsScene extends Phaser.Scene {
       ...TEXT_STYLES.display,
       fontSize: '64px',
     });
-    const used = WEAPON_ORDER.filter((id) => w.stats.byWeapon[id] > 0)
-      .map((id) => `  ${WEAPONS[id].name}: ${w.stats.byWeapon[id]}`)
-      .join('\n');
-    const lines = [
-      `Waves cleared        ${w.stats.wavesCleared}`,
-      `Survived             ${Math.floor(w.time)}s`,
-      `Machines inhibited   ${w.stats.inhibited}`,
-      used,
-      `Bosses shut down     ${w.stats.bossesStopped}`,
-      `Matched weapon shots ${Math.round(sc.accuracy * 100)}%`,
-      `Close dodges         ${w.stats.dodges}`,
-      `Special abilities    ${w.stats.specialUses}`,
-      `Genome left          ${Math.ceil(w.hero.integrity)}%`,
-    ].filter(Boolean);
-    this.add.text(width / 2 - 260, 270, lines.join('\n'), {
-      ...TEXT_STYLES.hud,
-      fontSize: '22px',
-      lineSpacing: 8,
+    addCenteredText(this, 330, `${w.stats.inhibited} stopped\n${w.stats.wavesCleared} waves`, {
+      ...TEXT_STYLES.title,
+      align: 'center',
+      lineSpacing: 14,
     });
     const fact = randomQuickFact(Math.floor(w.time * 1000) + sc.total);
-    addCenteredText(this, 580, `${DID_YOU_KNOW} ${fact}`, {
-      ...TEXT_STYLES.small,
+    addCenteredText(this, 600, `${DID_YOU_KNOW} ${fact}`, {
+      ...TEXT_STYLES.body,
       color: PALETTE.textDim,
-      wordWrap: { width: width - 160 },
+      wordWrap: { width: width - 100 },
       align: 'center',
     });
     const again = () => this.scene.start('Battle', { mode: data.mode });

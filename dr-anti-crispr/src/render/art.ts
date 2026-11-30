@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { PALETTE } from '../config/gameConfig';
-import { outlineTexture } from '../utils/outline';
+import { sharpTexture } from '../ui/hires';
 
 // Every sprite is drawn here in code, at pixel scale, and shown 3× larger. Load a PNG under the
 // same key to replace any of them.
@@ -15,12 +15,7 @@ function tex(
   draw: Draw,
   outline = true,
 ): void {
-  if (scene.textures.exists(key)) return;
-  const g = scene.add.graphics();
-  draw(g);
-  g.generateTexture(key, w, h);
-  g.destroy();
-  if (outline) outlineTexture(scene, key, '#080614');
+  sharpTexture(scene, key, w, h, draw, { outline: outline ? '#080614' : false });
 }
 
 const px = (g: Phaser.GameObjects.Graphics, c: number, x: number, y: number, w = 1, h = 1) =>
@@ -68,10 +63,9 @@ function drawDoctor(g: Phaser.GameObjects.Graphics, health: number, step: number
   });
   // eyes behind the glass, and a scientist's goggles band
   px(g, gold, 5, 7, 14, 1);
-  px(g, PALETTE.white, 7, 8, 3, 3);
-  px(g, PALETTE.white, 14, 8, 3, 3);
-  px(g, PALETTE.ink, 8, 9, 2, 2);
-  px(g, PALETTE.ink, 15, 9, 2, 2);
+  g.fillStyle(PALETTE.white, 1).fillCircle(8.6, 9.6, 2.1).fillCircle(15.4, 9.6, 2.1);
+  g.fillStyle(PALETTE.ink, 1).fillCircle(9, 9.9, 1.1).fillCircle(15.8, 9.9, 1.1);
+  g.fillStyle(PALETTE.white, 1).fillCircle(9.4, 9.5, 0.4).fillCircle(16.2, 9.5, 0.4);
   // collar and tail sheath
   px(g, amber, 9, 19, 6, 2);
   px(g, gold, 10, 21, 4, 7);

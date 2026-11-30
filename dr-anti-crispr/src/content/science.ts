@@ -23,9 +23,9 @@ export const OPENING_LINES = [
 
 /** What's coming first: a quick look at the opening wave's threats, by EnemyKind. */
 export const OPENING_THREATS: { kind: 'cutter' | 'stalker' | 'swarm'; line: string }[] = [
-  { kind: 'cutter', line: 'Chases you down. Shoot it before it gets close.' },
-  { kind: 'stalker', line: 'Faster, and comes in from the sides.' },
-  { kind: 'swarm', line: 'Weak alone. Dangerous in numbers.' },
+  { kind: 'cutter', line: 'Chases you.' },
+  { kind: 'stalker', line: 'Fast. From the sides.' },
+  { kind: 'swarm', line: 'Comes in crowds.' },
 ];
 
 export const ENDING_LINE = 'This battle isn’t entirely fictional.';

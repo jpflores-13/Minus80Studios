@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { hostInterior } from '../render/host';
 import { BESTIARY_ORDER, BEHAVIOUR } from '../content/bestiary';
 import { ENEMIES } from '../content/arsenal';
 import { PALETTE } from '../config/gameConfig';
@@ -18,6 +19,7 @@ export class BestiaryScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.night).fadeIn(200);
+    hostInterior(this);
     const seen = new Set(progress().encountered);
     addCenteredText(this, 50, 'ENEMY INTEL', TEXT_STYLES.title);
     addCenteredText(this, 88, `${seen.size} / ${BESTIARY_ORDER.length} met`, {
