@@ -10,8 +10,7 @@ export const LEVEL_1: LevelConfig = {
   id: 'level-1',
   number: 1,
   name: 'The Neighborhood',
-  intro:
-    'A year in Millbrook. A small creek winds through town toward the sea. Where will you intervene?',
+  intro: 'Rain washes litter to the sea. Stop it!',
   teaches: [
     'Litter sits on the streets until rain washes it into the creek',
     'Trash bins prevent litter at its source',

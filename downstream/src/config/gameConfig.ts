@@ -6,7 +6,7 @@ export const GAME_HEIGHT = 720;
 /** Height of the bottom equipment toolbar. The map uses the space above it. */
 export const TOOLBAR_HEIGHT = 104;
 /** Pixel-art scale for code-generated placeholder sprites. */
-export const PIXEL = 3;
+export const PIXEL = 3 / 8; // sprites are drawn at 8x and shown at 3x
 
 /** Placeholder palette: forest greens, river blues, earth tones, cream UI. See docs/ART_DIRECTION.md. */
 export const PALETTE = {
@@ -45,7 +45,7 @@ export function createGameConfig(
     width: GAME_WIDTH,
     height: GAME_HEIGHT,
     backgroundColor: PALETTE.grass,
-    pixelArt: true,
+    antialias: true,
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,

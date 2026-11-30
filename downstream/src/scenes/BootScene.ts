@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { PALETTE } from '../config/gameConfig';
-import { outlineTexture } from '../utils/outline';
+import { hiresTexture } from '../ui/hires';
 
 type Draw = (g: Phaser.GameObjects.Graphics) => void;
 
@@ -183,12 +183,6 @@ export class BootScene extends Phaser.Scene {
       g.fillRect(6, 1, 1, 1);
       g.fillRect(5, 2, 1, 1);
     });
-    this.tex('px', 1, 1, (g) => {
-      g.fillStyle(0xffffff, 1);
-      g.fillRect(0, 0, 1, 1);
-    });
-
-    for (const key of ['bottle', 'bag', 'wrapper', 'ball', 'toy', 'gps']) outlineTexture(this, key);
 
     // Dev shortcut: ?scene=Level&level=level-3 (also Ending, LevelSelect).
     const params = new URLSearchParams(window.location.search);
@@ -201,9 +195,6 @@ export class BootScene extends Phaser.Scene {
   }
 
   private tex(key: string, w: number, h: number, draw: Draw): void {
-    const g = this.add.graphics();
-    draw(g);
-    g.generateTexture(key, w, h);
-    g.destroy();
+    hiresTexture(this, key, w, h, draw, { outline: '#3a3226' });
   }
 }

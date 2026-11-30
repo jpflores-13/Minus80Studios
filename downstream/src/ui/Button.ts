@@ -19,9 +19,13 @@ export class Button {
     onClick: () => void,
     color: number = PALETTE.accent,
   ) {
-    this.bg = scene.add.rectangle(x, y, w, h, color).setDepth(50).setStrokeStyle(2, PALETTE.ink);
+    this.bg = scene.add
+      .rectangle(x, y, w, h, color)
+      .setDepth(50)
+      .setStrokeStyle(3, PALETTE.ink)
+      .setRounded(Math.min(18, h / 2.6));
     this.label = scene.add
-      .text(x, y, text, { ...TEXT_STYLES.label, fontSize: '17px', align: 'center' })
+      .text(x, y, text, { ...TEXT_STYLES.label, fontSize: '21px', align: 'center' })
       .setOrigin(0.5)
       .setDepth(51);
     this.bg.setInteractive({ useHandCursor: true });

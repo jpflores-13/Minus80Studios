@@ -4,6 +4,13 @@ All notable changes to this project. Format loosely follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Changed (2026-11-30, after playtesting)
+
+- A playable tutorial in level 1 (skippable; HOW TO PLAY replays it). The first level starts right away.
+- Far less text: one-line briefings, picture-first HUD, short results, LEARN MORE in the ending.
+- Painted maps (meadows, roads, creek, beach, cloud shadows) and sprites redrawn at 8x.
+- Bigger touch buttons. Quick key presses no longer skip menu rows.
+
 ### Added
 
 - A "Did You Know?" fact now shows on every level results screen, win or lose.

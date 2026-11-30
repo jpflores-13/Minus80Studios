@@ -5,6 +5,9 @@ import { PALETTE, PIXEL } from '../config/gameConfig';
 import { isUnlocked, progress } from '../config/progress';
 import { LEVELS } from '../levels';
 import { announce } from '../ui/announce';
+import { paintLand } from '../render/land';
+import { requestTutorial } from '../ui/Coach';
+import { motes, vignette } from '../ui/fx';
 import { Button } from '../ui/Button';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 
@@ -25,19 +28,49 @@ export class TitleScene extends Phaser.Scene {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.grass);
     this.cameras.main.fadeIn(600);
-    this.add.rectangle(0, height * 0.16, width, height * 0.3, PALETTE.water).setOrigin(0);
-    for (let x = 30; x < width; x += 90)
-      this.add.image(x, height * 0.1, 'tree').setScale(PIXEL * 1.4);
-    for (let x = 60; x < width; x += 140)
-      this.add.image(x, height * 0.97, 'house').setScale(PIXEL * 1.4);
-    const bottle = this.add.image(-40, height * 0.36, 'gps').setScale(PIXEL * 1.5);
+    const art = LEVELS[2] ?? LEVELS[0]!;
+    paintLand(this, 'title-land', width, height, art.segments, [], 12);
+    this.add.image(0, 0, 'title-land').setOrigin(0);
+    for (let i = 0; i < 26; i++) {
+      const x = (i * 173) % (width - 120);
+      const y = 120 + ((i * 271) % (height - 130));
+      const tree = this.add
+        .image(x, y, i % 5 === 0 ? 'house' : 'tree')
+        .setOrigin(0.5, 1)
+        .setScale(PIXEL * 1.5)
+        .setDepth(y / 1000);
+      if (i % 5 && !progress().reducedEffects)
+        this.tweens.add({
+          targets: tree,
+          angle: { from: -2, to: 2 },
+          duration: 1500 + i * 60,
+          yoyo: true,
+          repeat: -1,
+        });
+    }
+    motes(this, { color: [0xffffff, 0xfff2a8], count: 34, speedX: [8, 26], alpha: 0.7, depth: 3 });
+    vignette(this, 0x0c2a14, 0.7, 4);
+    const bottle = this.add
+      .image(-40, height * 0.36, 'gps')
+      .setScale(PIXEL * 1.5)
+      .setDepth(4);
     if (!progress().reducedEffects)
       this.tweens.add({ targets: bottle, x: width + 40, duration: 14000, repeat: -1 });
 
     // Always visible, not just a menu item further down: a one-click way back to the studio.
-    new Button(this, 104, 34, 150, 34, '-80 STUDIOS', () => (window.location.href = '../'));
-    addCenteredText(this, height * 0.26, 'DOWNSTREAM!', TEXT_STYLES.display);
-    addCenteredText(this, height * 0.4, 'Everything flows somewhere.', TEXT_STYLES.bodyLight);
+    new Button(this, 122, 42, 200, 52, '-80 STUDIOS', () => (window.location.href = '../'));
+    addCenteredText(this, height * 0.24, 'DOWNSTREAM!', {
+      ...TEXT_STYLES.display,
+      fontSize: '110px',
+      stroke: '#1d4a3a',
+      strokeThickness: 16,
+    }).setDepth(5);
+    addCenteredText(this, height * 0.37, 'Everything flows somewhere.', {
+      ...TEXT_STYLES.bodyLight,
+      fontSize: '28px',
+      stroke: '#1d4a3a',
+      strokeThickness: 7,
+    }).setDepth(5);
 
     const ids = LEVELS.map((l) => l.id);
     const targets = LEVELS.map((l) => l.target);
@@ -48,11 +81,18 @@ export class TitleScene extends Phaser.Scene {
       {
         label: () => (progress().levels['level-1'] ? `CONTINUE: ${nextLevel.name}` : 'PLAY'),
         action: () =>
-          progress().climateChosen
+          progress().climateChosen || !progress().levels['level-1']
             ? this.scene.start('Level', { levelId: nextLevel.id })
             : this.scene.start('Climate', {
                 next: { scene: 'Level', data: { levelId: nextLevel.id } },
               }),
+      },
+      {
+        label: () => 'HOW TO PLAY',
+        action: () => {
+          requestTutorial('basics');
+          this.scene.start('Level', { levelId: 'level-1' });
+        },
       },
       { label: () => 'CHOOSE A LEVEL', action: () => this.scene.start('LevelSelect') },
       { label: () => 'DID YOU KNOW?', action: () => this.scene.start('Ending') },
@@ -65,27 +105,23 @@ export class TitleScene extends Phaser.Scene {
             },
           ]
         : []),
-      { label: () => 'MORE -80 STUDIOS GAMES', action: () => (window.location.href = '../') },
     ];
     this.items = menu.map((item, i) => {
-      const text = addCenteredText(this, height * 0.47 + i * 40, '', {
+      const text = addCenteredText(this, height * 0.49 + i * 62, '', {
         ...TEXT_STYLES.body,
         backgroundColor: '#2d2a26aa',
-        padding: { x: 12, y: 4 },
+        fontSize: '27px',
+        fontStyle: 'bold',
+        padding: { x: 26, y: 11 },
       })
         .setColor(PALETTE.textLight)
+        .setDepth(5)
         .setInteractive({ useHandCursor: true });
       text.on('pointerover', () => this.select(i));
       text.on('pointerup', () => this.activate());
       return { item, text };
     });
     this.select(0);
-    addCenteredText(
-      this,
-      height * 0.86,
-      '↑ ↓ choose · ENTER select   ·   A Minus 80 Studios game',
-      TEXT_STYLES.smallLight,
-    );
 
     const kb = this.input.keyboard;
     kb?.on('keydown-UP', () => this.select(this.index - 1));

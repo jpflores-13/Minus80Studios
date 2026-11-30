@@ -10,6 +10,8 @@ import type { SimState } from '../systems/sim';
 import type { Conditions } from '../systems/weather';
 import { TEXT_STYLES } from '../ui/text';
 import { createRng } from '../utils/rng';
+import { paintLand } from '../render/land';
+import { burst, fxBudget, glowTexture } from '../ui/fx';
 
 const SOURCE_SPRITES: Record<PollutionSource['look'], string> = {
   houses: 'house',
@@ -137,7 +139,7 @@ export class MapView {
       if (kind === 'trap') {
         sprite.setRotation(this.channelAngle(slot) + Math.PI / 2);
         const seg = this.segs.get(slot.segmentId ?? '');
-        if (seg) sprite.setDisplaySize((slot.coverage ?? 0.8) * 2 * seg.halfWidth + 8, 6 * PIXEL);
+        if (seg) sprite.setDisplaySize((slot.coverage ?? 0.8) * 2 * seg.halfWidth + 8, 48 * PIXEL);
       }
       if (kind === 'boom') sprite.setRotation(this.boomAngle(slot, orient));
       let label: Phaser.GameObjects.Text | undefined;
@@ -148,7 +150,7 @@ export class MapView {
           .setDepth(8)
           .setBackgroundColor('#2d2a26cc')
           .setPadding(4, 2, 4, 2);
-        if (kind === 'boom') label.setText('tap to flip ↻').setBackgroundColor('#6b5a1ecc');
+        if (kind === 'boom') label.setText('↻').setBackgroundColor('#6b5a1ecc');
       }
       this.scene.tweens.add({
         targets: sprite,
@@ -186,12 +188,12 @@ export class MapView {
     for (const c of sim.containers) {
       const label = this.equipment.get(c.slotId)?.label;
       const full = c.count >= c.capacity;
-      label?.setText(full ? `FULL ${c.count}/${c.capacity}` : `${c.count}/${c.capacity}`);
+      label?.setText(full ? `FULL` : `${c.count}/${c.capacity}`);
       label?.setBackgroundColor(full ? '#b5452bdd' : '#2d2a26cc');
     }
     for (const h of this.level.hotspots) {
       const n = sim.items.filter((i) => i.state === 'retained' && i.holder === h.id).length;
-      this.hotspotLabels.get(h.id)?.setText(n > 0 ? `${h.label}: ${n} stuck` : h.label);
+      this.hotspotLabels.get(h.id)?.setText(n > 0 ? `${n}` : '');
     }
     this.drawLitter(sim);
   }
@@ -323,6 +325,11 @@ export class MapView {
       this.litter.delete(id);
       const item = sim.items.find((i) => i.id === id);
       const caught = item?.state === 'intercepted' || item?.state === 'removed';
+      if (caught)
+        burst(this.scene, view.sprite.x, view.sprite.y, [0xffffff, 0x8ff0c8, 0xffe27a], 8, {
+          speed: 110,
+          depth: 10,
+        });
       this.scene.tweens.add({
         targets: view.sprite,
         scale: caught ? PIXEL * 1.8 : PIXEL,
@@ -476,11 +483,11 @@ export class MapView {
     const g = this.rainFx;
     g.clear();
     const level = { dry: 0, light: 1, moderate: 2, heavy: 3 }[conditions];
-    this.rainShade.setFillStyle(0x1c2a3a, level * 0.08);
+    this.rainShade.setFillStyle(0x1c2a3a, level * 0.11);
     if (level === 0) return;
     const mapH = this.scene.scale.height - TOOLBAR_HEIGHT;
     const count = level * 50;
-    g.lineStyle(1, 0xcfe3f0, 0.5);
+    g.lineStyle(2, 0xdff0ff, 0.55);
     for (let i = 0; i < count; i++) {
       const d = this.rainDrops[i]!;
       if (!reduced) {
@@ -489,7 +496,7 @@ export class MapView {
         if (d.y > mapH) d.y -= mapH;
         if (d.x > this.scene.scale.width) d.x -= this.scene.scale.width;
       }
-      g.lineBetween(d.x, d.y, d.x + 3, d.y + 10);
+      g.lineBetween(d.x, d.y, d.x + 4, d.y + 16);
     }
   }
 
@@ -504,7 +511,7 @@ export class MapView {
         for (const lateral of [-0.45, 0.35]) {
           const a = worldPosition(seg, s + lateral * 10, lateral);
           const b = worldPosition(seg, s + 10 + lateral * 10, lateral);
-          g.lineStyle(2, PALETTE.waterLight, 0.55);
+          g.lineStyle(2.5, 0xd8f6f4, 0.5);
           g.lineBetween(a.x, a.y, b.x, b.y);
         }
         if (this.showFlowArrows && Math.round(s / spacing) % 3 === 0) {
@@ -531,42 +538,35 @@ export class MapView {
   private paintTerrain(): void {
     const { width, height } = this.scene.scale;
     const mapH = height - TOOLBAR_HEIGHT;
-    const g = this.scene.add.graphics().setDepth(0);
-    g.fillStyle(PALETTE.grass, 1);
-    g.fillRect(0, 0, width, mapH);
     const rng = createRng(this.level.seed);
-    for (let i = 0; i < 900; i++) {
-      g.fillStyle(rng.next() > 0.5 ? PALETTE.grassDark : PALETTE.grassLight, 1);
-      g.fillRect(
-        Math.floor(rng.range(0, width / PIXEL)) * PIXEL,
-        Math.floor(rng.range(0, mapH / PIXEL)) * PIXEL,
-        PIXEL,
-        PIXEL,
-      );
-    }
-    g.fillStyle(PALETTE.ocean, 1);
-    g.fillRect(width - 70, 0, 70, mapH);
-    g.fillStyle(0xe6d6a8, 1);
-    g.fillRect(width - 82, 0, 12, mapH);
-    for (const [color, extra] of [
-      [PALETTE.bank, 8],
-      [PALETTE.water, 0],
-    ] as const) {
-      for (const seg of this.level.segments) {
-        g.lineStyle((seg.halfWidth + extra) * 2, color, 1);
-        g.beginPath();
-        seg.points.forEach((p, i) => (i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)));
-        g.strokePath();
-        g.fillStyle(color, 1);
-        for (const p of seg.points) g.fillCircle(p.x, p.y, seg.halfWidth + extra);
+    const key = 'land';
+    paintLand(
+      this.scene,
+      key,
+      width,
+      mapH,
+      this.level.segments,
+      this.level.sources.map((x) => x.pos),
+      this.level.seed,
+    );
+    this.scene.add.image(0, 0, key).setOrigin(0).setDepth(0);
+    // Cloud shadows slide over the land.
+    if (fxBudget() > 0)
+      for (let i = 0; i < 4; i++) {
+        const cloud = this.scene.add
+          .image(-300 + i * 420, 120 + ((i * 190) % 420), glowTexture(this.scene))
+          .setTint(0x10301c)
+          .setDisplaySize(520, 260)
+          .setAlpha(0.24)
+          .setDepth(1.5);
+        this.scene.tweens.add({
+          targets: cloud,
+          x: cloud.x + width + 400,
+          duration: 60000 + i * 9000,
+          repeat: -1,
+        });
       }
-    }
-    this.scene.add
-      .text(width - 35, mapH / 2, 'TO THE OCEAN', TEXT_STYLES.label)
-      .setOrigin(0.5)
-      .setRotation(-Math.PI / 2)
-      .setDepth(1);
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 70; i++) {
       const x = rng.range(20, width - 110);
       const y = rng.range(80, mapH - 20);
       if (
@@ -575,8 +575,31 @@ export class MapView {
       )
         continue;
       if (this.level.slots.some((s) => Math.hypot(s.pos.x - x, s.pos.y - y) < 40)) continue;
-      this.scene.add.image(x, y, 'tree').setScale(PIXEL).setDepth(1);
+      this.shadow(x, y + 12, 34);
+      const tree = this.scene.add
+        .image(x, y + 14, 'tree')
+        .setOrigin(0.5, 1)
+        .setScale(PIXEL * rng.range(0.9, 1.35))
+        .setDepth(1 + y / 10000);
+      if (fxBudget() > 0)
+        this.scene.tweens.add({
+          targets: tree,
+          angle: { from: -2, to: 2 },
+          duration: 1800 + rng.range(0, 900),
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        });
     }
+  }
+
+  private shadow(x: number, y: number, w: number): void {
+    this.scene.add
+      .image(x + 4, y, glowTexture(this.scene))
+      .setTint(0x14260f)
+      .setDisplaySize(w, w * 0.5)
+      .setAlpha(0.5)
+      .setDepth(0.9);
   }
 
   private nearWater(x: number, y: number, margin: number): boolean {
@@ -607,7 +630,7 @@ export class MapView {
       this.hotspotLabels.set(
         h.id,
         this.scene.add
-          .text(c.x, c.y, h.label, { ...TEXT_STYLES.label, fontSize: '13px' })
+          .text(c.x, c.y, '', { ...TEXT_STYLES.label, fontSize: '13px' })
           .setOrigin(0.5)
           .setDepth(8)
           .setBackgroundColor('#4f3a22cc')
@@ -619,6 +642,7 @@ export class MapView {
   private drawSources(): void {
     for (const src of this.level.sources) {
       const { x, y } = src.pos;
+      this.shadow(x, y + 22, 120);
       const key = SOURCE_SPRITES[src.look];
       if (src.look === 'houses' || src.look === 'park') {
         const spots =
@@ -637,10 +661,13 @@ export class MapView {
         for (const [dx, dy] of spots)
           this.scene.add
             .image(x + dx!, y + dy!, key)
-            .setScale(PIXEL)
+            .setScale(PIXEL * 1.3)
             .setDepth(4);
       } else {
-        this.scene.add.image(x, y, key).setScale(PIXEL).setDepth(4);
+        this.scene.add
+          .image(x, y, key)
+          .setScale(PIXEL * 1.6)
+          .setDepth(4);
       }
       this.scene.add
         .text(x, y - 44, src.label, TEXT_STYLES.label)

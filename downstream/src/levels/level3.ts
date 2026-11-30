@@ -65,7 +65,7 @@ export const LEVEL_3: LevelConfig = {
   id: 'level-3',
   number: 3,
   name: 'Storm Warning',
-  intro: 'A storm is coming. Traps that cope on a dry day may overflow when it hits.',
+  intro: 'A storm is coming. Traps overflow!',
   teaches: [
     'Storms overload traps',
     'Booms guide floating litter toward a trap',

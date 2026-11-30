@@ -34,6 +34,8 @@ import { forecast, INTENSITY_LABEL } from '../systems/weather';
 import { Button } from '../ui/Button';
 import { announce } from '../ui/announce';
 import { drawMonthIcon } from '../ui/calendar';
+import { shouldPlayTutorial, startCoach } from '../ui/Coach';
+import { burst, vignette } from '../ui/fx';
 import { TEXT_STYLES } from '../ui/text';
 
 const NAMES: Record<EquipmentKind, string> = {
@@ -47,22 +49,21 @@ const NAMES: Record<EquipmentKind, string> = {
 };
 
 const HELP: Record<EquipmentKind, string> = {
-  gps: 'Tap a neighbourhood to release a tracked research bottle. It shows where that area’s litter goes when it rains.',
-  reusables:
-    'Prevent at the source: tap a neighbourhood to switch it to reusables (like reusable containers instead of disposable wrappers). Cuts its litter for the rest of the level.',
-  bin: 'Prevent: place by a neighbourhood to cut its litter.',
-  filter: 'Filter: place on a storm drain to catch litter as the rain washes it off the streets.',
-  trap: 'Intercept: place across the water. Holds a limited amount.',
-  boom: 'Redirect: pushes floating litter toward the bank the yellow arrow points at. Tap a placed boom to flip it. Pair it with a trap on that side.',
-  cleanup: 'During the flow: click a full trap, a filter, or a snag to clear it.',
+  gps: 'tap a place to track its litter',
+  reusables: 'tap a place to cut its litter',
+  bin: 'put it by a place',
+  filter: 'put it on a drain',
+  trap: 'put it across the water',
+  boom: 'steers litter. Tap to flip',
+  cleanup: 'tap a full trap',
 };
 
 const REJECT: Record<Exclude<PlaceResult, { ok: true }>['reason'], string> = {
-  'wrong-phase': 'Placed equipment is locked once the flow is released.',
-  'no-slot': 'Drop equipment on a highlighted spot.',
-  'wrong-kind': 'That spot needs a different piece of equipment.',
-  occupied: 'Something is already there.',
-  'none-left': 'None left.',
+  'wrong-phase': 'Too late!',
+  'no-slot': 'Use a glowing spot',
+  'wrong-kind': 'Doesn’t fit there',
+  occupied: 'Taken',
+  'none-left': 'None left',
 };
 
 interface Drag {
@@ -89,7 +90,6 @@ export class LevelScene extends Phaser.Scene {
   private fast = false;
   private ended = false;
   private briefing: Phaser.GameObjects.Container | null = null;
-  private scoutPanel!: Phaser.GameObjects.Text;
   private hintLabel!: Phaser.GameObjects.Text;
   private focusFx!: Phaser.GameObjects.Graphics;
   private focusIndex = -1;
@@ -139,6 +139,7 @@ export class LevelScene extends Phaser.Scene {
     this.reusableSources = new Set();
 
     this.map = new MapView(this, this.level);
+    vignette(this, 0x0c1f14, 0.45, 32);
     this.buildTopBar();
     this.buildCalendar();
     this.buildScoutPanel();
@@ -147,7 +148,8 @@ export class LevelScene extends Phaser.Scene {
     this.buildToolbar();
     this.bindInput();
     this.enterPhase('investigate');
-    this.showBriefing();
+    if (this.level.number === 1 && shouldPlayTutorial('basics')) this.tutorial();
+    else this.showBriefing();
     this.cameras.main.fadeIn(400);
     sound.unlock();
     sound.startAmbience();
@@ -168,24 +170,17 @@ export class LevelScene extends Phaser.Scene {
         if (e.type === 'intercepted') sound.play('catch');
         if (e.type === 'full') {
           sound.play('full');
-          this.say(
-            `${e.slotId.startsWith('filter') ? 'A drain filter' : 'A trash trap'} is full. Litter now gets past it.`,
-          );
+          this.say('Full! Send a crew');
         }
         if (e.type === 'weather') {
           sound.setRain({ dry: 0, light: 1, moderate: 2, heavy: 3 }[e.conditions]);
           if (progress().relaxed && e.conditions !== 'dry' && !this.paused) {
             this.togglePause();
-            this.say(
-              `${INTENSITY_LABEL[e.conditions]} is starting. Paused so you can get ready. Press P or Space to continue.`,
-              6000,
-            );
+            this.say(`${INTENSITY_LABEL[e.conditions]}! Paused`, 6000);
             continue;
           }
           this.say(
-            e.conditions === 'dry'
-              ? 'Dry again. Litter piles up on the streets and the water slows down.'
-              : `${INTENSITY_LABEL[e.conditions]}! The rain is washing street litter into the water.`,
+            e.conditions === 'dry' ? 'Dry again' : `${INTENSITY_LABEL[e.conditions]}!`,
             4000,
           );
         }
@@ -209,6 +204,52 @@ export class LevelScene extends Phaser.Scene {
     this.updateHud();
   }
 
+  /** Level 1's tutorial: scout, plan, place, go. Nothing moves until the player presses GO. */
+  private tutorial(): void {
+    const button = () => ({ x: this.mainButton.bg.x, y: this.mainButton.bg.y, r: 70 });
+    const placed = (kind: EquipmentKind) => Object.values(this.dep).includes(kind as never);
+    const place = (kind: 'bin' | 'trap') => ({
+      text: {
+        touch: `Drag a ${kind} to a glowing spot`,
+        keys: `Drag a ${kind} to a glowing spot`,
+      },
+      enter: () => {
+        this.selected = kind;
+        this.refreshToolbar();
+      },
+      target: () => {
+        const card = this.cards.get(kind)?.bg;
+        if (this.drag || (this.time.now % 4000 < 2000 && this.selected === kind)) {
+          const slot = this.level.slots.find((s) => s.kind === kind && !this.dep[s.id]);
+          if (slot) return { x: slot.pos.x, y: slot.pos.y, r: 34 };
+        }
+        return card ? { x: card.x + card.width / 2, y: card.y, r: 56 } : null;
+      },
+      done: () => placed(kind),
+    });
+    startCoach(this, {
+      id: 'basics',
+      edge: 'top',
+      offset: 190,
+      skipAt: { x: this.scale.width - 110, y: 112 },
+      steps: [
+        {
+          text: 'Tap a place. Where does its litter go?',
+          target: () => {
+            const s = this.level.sources[0]!;
+            return { x: s.pos.x, y: s.pos.y, r: 60 };
+          },
+          done: () => this.inspected.size > 0,
+        },
+        { text: 'Now make a plan', target: button, done: () => this.phase !== 'investigate' },
+        place('bin'),
+        place('trap'),
+        { text: 'Let it rain!', target: button, done: () => this.phase === 'flow' },
+      ],
+      onEnd: () => undefined,
+    });
+  }
+
   // Phases
 
   private enterPhase(phase: Phase): void {
@@ -216,11 +257,11 @@ export class LevelScene extends Phaser.Scene {
     this.focusIndex = -1;
     this.selected = null;
     if (phase === 'investigate') {
-      this.mainButton.setText('PLAN DEPLOYMENT  →');
+      this.mainButton.setText('PLAN ▸');
       if ((this.level.inventory.gps ?? 0) > 0) this.selected = 'gps';
     } else if (phase === 'deploy') {
-      this.mainButton.setText('RELEASE THE FLOW');
-      this.say('Drag equipment onto highlighted spots, or click a tool and then a spot.', 5000);
+      this.mainButton.setText('GO! ▸');
+      if (!this.scene.isActive('Coach')) this.say('Drag tools onto the spots', 3000);
     } else if (phase === 'flow') {
       this.mainButton.setVisible(false);
       this.sim = createSim(this.level, this.dep, {
@@ -228,7 +269,7 @@ export class LevelScene extends Phaser.Scene {
         reusables: this.reusableSources,
       });
       this.sim.used = this.used;
-      this.say('Here it comes. You can still place anything you have left.', 3500);
+      this.say('Here it comes!', 1800);
     }
     this.pauseButton.setVisible(phase === 'flow');
     this.speedButton.setVisible(phase === 'flow');
@@ -268,11 +309,10 @@ export class LevelScene extends Phaser.Scene {
       return this.say(REJECT[result.reason]);
     }
     sound.play('place');
+    const spot = this.map.containerPosition(slotId);
+    burst(this, spot.x, spot.y, [0xffffff, 0xffe27a], 14, { speed: 140, depth: 12 });
     if (kind === 'boom') {
-      this.say(
-        'Boom placed. The yellow dots show where it pushes floating litter. Tap it to flip the direction.',
-        4500,
-      );
+      this.say('Tap to flip it', 2200);
     }
     if (this.sim) syncEquipment(this.sim);
     this.map.syncEquipment(this.dep, this.orient);
@@ -282,44 +322,40 @@ export class LevelScene extends Phaser.Scene {
 
   private releaseGps(src: PollutionSource): void {
     if (this.phase !== 'investigate' && this.phase !== 'deploy')
-      return this.say('GPS bottles are for scouting before the flow.');
-    if (remaining(this.level, this.dep, 'gps', this.used) <= 0)
-      return this.say('No GPS bottles left.');
+      return this.say('Only before the flow');
+    if (remaining(this.level, this.dep, 'gps', this.used) <= 0) return this.say('None left');
     this.used.gps = (this.used.gps ?? 0) + 1;
     const track = scout(this.level, src.id, this.level.seed * 31 + this.used.gps);
     this.map.addTrack(track);
     sound.play('gps');
     const where =
       track.outcome === 'ocean'
-        ? 'It reached the ocean.'
+        ? 'Straight to the ocean!'
         : track.outcome === 'snagged'
-          ? 'It got stuck on the bank.'
-          : 'It was still travelling when the battery ran out.';
-    const stops =
-      track.stops.length > 0 ? ` It was held up ${track.stops.length} time(s) on the way.` : '';
-    this.say(`Bottle released from ${src.label}. ${where}${stops}`, 5000);
+          ? 'Stuck on the bank'
+          : 'Still going…';
+    this.say(where, 2500);
     this.refreshToolbar();
   }
 
   private useReusables(src: PollutionSource): void {
     if (this.phase !== 'investigate' && this.phase !== 'deploy')
-      return this.say('Switching to reusables is a change made before the storm.');
+      return this.say('Only before the flow');
     if (this.reusableSources.has(src.id))
       return this.say(`${src.label} already switched to reusables.`);
-    if (remaining(this.level, this.dep, 'reusables', this.used) <= 0)
-      return this.say('No reusables programs left.');
+    if (remaining(this.level, this.dep, 'reusables', this.used) <= 0) return this.say('None left');
     this.used.reusables = (this.used.reusables ?? 0) + 1;
     this.reusableSources.add(src.id);
     this.map.markReusable(src.id);
     sound.play('place');
-    this.say(`${src.label} switches to reusables. Less plastic litter from here on.`, 5000);
+    this.say('Less litter here!', 2200);
     if (remaining(this.level, this.dep, 'reusables', this.used) === 0) this.selected = null;
     this.refreshToolbar();
   }
 
   private useCleanup(x: number, y: number): boolean {
     if (!this.sim || this.phase !== 'flow') {
-      this.say('Cleanup crews work during the flow.');
+      this.say('Only during the flow');
       return true;
     }
     const slot = this.map.slotAt(x, y);
@@ -337,15 +373,11 @@ export class LevelScene extends Phaser.Scene {
     }
     if (removed === null) {
       sound.play('deny');
-      this.say('No cleanup crews left.');
+      this.say('None left');
     } else {
       sound.play('cleanup');
       this.map.showCrew(at.x, at.y);
-      this.say(
-        removed > 0
-          ? `Crew hauled away ${removed} pieces of litter.`
-          : 'Nothing to clear there yet.',
-      );
+      this.say(removed > 0 ? `+${removed}` : 'Nothing there yet');
       this.used = this.sim.used;
       if (remaining(this.level, this.dep, 'cleanup', this.used) <= 0) this.selected = null;
     }
@@ -407,9 +439,7 @@ export class LevelScene extends Phaser.Scene {
         // a click (not a drag) on a placed boom flips it
         if (rotateBoom(this.dep, this.orient, this.phase, d.from)) {
           sound.play('click');
-          this.say(
-            'Boom flipped. Floating litter now gets pushed toward the other bank (follow the yellow dots).',
-          );
+          this.say('Flipped!');
         }
       } else if (target && target.id !== d.from) {
         const r = move(this.level, this.dep, this.phase, d.from, target.id);
@@ -464,12 +494,11 @@ export class LevelScene extends Phaser.Scene {
   private canUse(kind: EquipmentKind): string | null {
     if (remaining(this.level, this.dep, kind, this.used) <= 0) return 'None left.';
     if (kind === 'gps' && this.phase !== 'investigate' && this.phase !== 'deploy')
-      return 'GPS bottles are for scouting before the flow.';
+      return 'Only before the flow';
     if (kind === 'reusables' && this.phase !== 'investigate' && this.phase !== 'deploy')
-      return 'Switching to reusables is a change made before the storm.';
-    if (kind === 'cleanup' && this.phase !== 'flow') return 'Cleanup crews work during the flow.';
-    if (isSlotKind(kind) && this.phase === 'investigate')
-      return 'Scout first, then press PLAN DEPLOYMENT.';
+      return 'Only before the flow';
+    if (kind === 'cleanup' && this.phase !== 'flow') return 'Only during the flow';
+    if (isSlotKind(kind) && this.phase === 'investigate') return 'Press PLAN first';
     if (this.phase === 'results') return 'The level is over.';
     return null;
   }
@@ -506,42 +535,20 @@ export class LevelScene extends Phaser.Scene {
     if (this.phase !== 'flow') return;
     this.paused = !this.paused;
     this.pausedText.setVisible(this.paused);
-    this.pauseButton.setText(this.paused ? 'RESUME' : 'PAUSE');
+    this.pauseButton.setText(this.paused ? '▶' : 'II');
   }
 
   private toggleSpeed(): void {
     if (this.phase !== 'flow') return;
     this.fast = !this.fast;
-    this.speedButton.setText(this.fast ? `SPEED ×${TUNING.sim.fastForward}` : 'SPEED ×1');
+    this.speedButton.setText(this.fast ? '▸▸' : '▸');
   }
 
   // Scouting help: numbered steps, plus pulsing rings on neighbourhoods until the first bottle goes out.
   private buildScoutPanel(): void {
-    const gps = this.level.inventory.gps ?? 0;
-    const steps = [
-      'SCOUTING',
-      '1. Tap a place on the map (homes, shops, a school…) to see what it is, how much litter it drops, and where its rainwater goes.',
-      ...(gps > 0
-        ? [
-            `2. Each tap also drops a pink GPS bottle while you have them (${gps} left). Its trail shows where that place’s litter travels when it rains.`,
-          ]
-        : []),
-      `${gps > 0 ? 3 : 2}. Map key: dotted lines = where rainwater drains into the creek. Outlined boxes = spots for equipment.`,
-      `${gps > 0 ? 4 : 3}. Ready? Press PLAN DEPLOYMENT.`,
-    ];
-    this.scoutPanel = this.add
-      .text(16, this.contentTop(), steps.join('\n'), {
-        ...TEXT_STYLES.small,
-        fontSize: '15px',
-        lineSpacing: 3,
-        wordWrap: { width: 540 },
-      })
-      .setDepth(44)
-      .setBackgroundColor('#f4ead2b0')
-      .setPadding(10, 8, 10, 8);
     this.hintFx = this.add.graphics().setDepth(43);
     this.hintLabel = this.add
-      .text(0, 0, 'Tap a place to learn about it', TEXT_STYLES.label)
+      .text(0, 0, 'Tap!', TEXT_STYLES.label)
       .setOrigin(0.5)
       .setDepth(45)
       .setBackgroundColor('#2d2a26dd')
@@ -551,14 +558,9 @@ export class LevelScene extends Phaser.Scene {
 
   private drawScoutHints(time: number): void {
     const scouting = this.phase === 'investigate' && !this.briefing;
-    this.scoutPanel.setVisible(scouting);
-    // The panel can sit over a place worth tapping (every level has at least one in that
-    // corner). Once the player has scouted anything at all, fade it mostly out of the way —
-    // they've shown they know to tap, so it only needs to be a faint reminder from here.
-    this.scoutPanel.setAlpha(this.inspected.size === 0 ? 1 : 0.35);
     this.hintFx.clear();
     // Pulse every place until the player has tapped one.
-    const showHint = scouting && this.inspected.size === 0;
+    const showHint = scouting && this.inspected.size === 0 && !this.scene.isActive('Coach');
     this.hintLabel.setVisible(showHint);
     if (!showHint) return;
     const pulse = 0.5 + 0.5 * Math.sin(time / 200);
@@ -667,7 +669,7 @@ export class LevelScene extends Phaser.Scene {
     if (this.briefing) return;
     const targets = this.focusTargets();
     if (targets.length === 0) {
-      this.say('Nothing to choose here right now.');
+      this.say('Nothing here');
       return;
     }
     this.focusIndex =
@@ -800,28 +802,15 @@ export class LevelScene extends Phaser.Scene {
   private showBriefing(): void {
     const { width, height } = this.scale;
     const panel = this.add.container(width / 2, (height - TOOLBAR_HEIGHT) / 2).setDepth(80);
-    const kit = [...this.cards.keys()]
-      .map((k) => `${NAMES[k]} ×${this.level.inventory[k]}`)
-      .join('   ');
     const lines = [
-      `LEVEL ${this.level.number}: ${this.level.name.toUpperCase()}`,
-      '',
+      `${this.level.number}. ${this.level.name.toUpperCase()}`,
       this.level.intro,
-      '',
-      ...this.level.teaches.map((t) => `•  ${t}`),
-      '',
-      `Your kit: ${kit}`,
-      `Goal: keep at least ${Math.round(this.level.target * 100)}% of the litter out of the ocean.`,
-      this.level.year
-        ? `Climate: ${this.climate().name} (${this.climate().basedOn}). ${this.climate().summary} The calendar at the top shows the year ahead.`
-        : this.forecastSummary(),
-      '',
-      'First, scout: tap places on the map to learn what they are and where their litter goes.',
-      'Tap, click, or press ENTER to start scouting',
+      `GOAL  ${Math.round(this.level.target * 100)}% kept out of the ocean`,
     ];
     const text = this.add
-      .text(0, 0, lines.join('\n'), {
+      .text(0, 0, lines.join('\n\n'), {
         ...TEXT_STYLES.body,
+        fontSize: '34px',
         align: 'center',
         lineSpacing: 6,
         wordWrap: { width: 760 },
@@ -829,7 +818,8 @@ export class LevelScene extends Phaser.Scene {
       .setOrigin(0.5);
     const bg = this.add
       .rectangle(0, 0, text.width + 60, text.height + 50, PALETTE.cream, 0.97)
-      .setStrokeStyle(3, PALETTE.ink);
+      .setRounded(26)
+      .setStrokeStyle(5, PALETTE.accent);
     panel.add([bg, text]);
     this.briefing = panel;
     announce(lines.filter(Boolean).join('. '));
@@ -839,16 +829,6 @@ export class LevelScene extends Phaser.Scene {
     this.briefing?.destroy();
     this.briefing = null;
     sound.play('click');
-    if (this.selected === 'gps')
-      this.say(
-        'Tap a neighbourhood to release a GPS research bottle and see where its litter goes.',
-        6000,
-      );
-    else
-      this.say(
-        'Tap a neighbourhood to inspect it. FLOW ARROWS shows which way the water goes.',
-        5000,
-      );
   }
 
   // Fits the top bar: the first shower, and how many more are coming.
@@ -857,14 +837,6 @@ export class LevelScene extends Phaser.Scene {
     if (!first) return 'Forecast: dry';
     const more = rest.length > 0 ? ` (+${rest.length} more)` : '';
     return `Forecast: ${INTENSITY_LABEL[first.intensity].toLowerCase()} at ${clock(first.at)}${more}`;
-  }
-
-  private forecastSummary(): string {
-    if (this.level.weather.length === 0) return 'Forecast: dry all day.';
-    const parts = this.level.weather.map(
-      (w) => `${INTENSITY_LABEL[w.intensity].toLowerCase()} at ${clock(w.at)}`,
-    );
-    return `Forecast: ${parts.join(', then ')}.`;
   }
 
   // HUD
@@ -884,17 +856,18 @@ export class LevelScene extends Phaser.Scene {
     const tx = barX + 300 * this.level.target;
     this.add.rectangle(tx, 44, 3, 22, 0xffffff).setDepth(43);
     this.add
-      .text(tx + 4, 30, `goal ${Math.round(this.level.target * 100)}%`, {
+      .text(tx + 4, 30, `${Math.round(this.level.target * 100)}%`, {
         ...TEXT_STYLES.label,
         fontSize: '12px',
       })
       .setDepth(43);
-    new Button(this, width - 52, 32, 84, 40, 'HOME', () => this.scene.start('Title'), PALETTE.ink);
+    new Button(this, width - 52, 32, 84, 54, '⌂', () => this.scene.start('Title'), PALETTE.ink);
     // Messages sit top-right, just under the forecast, where they cover the least of the map.
     this.toast = this.add
       .text(width - 300, this.contentTop() - 2, '', {
         ...TEXT_STYLES.smallLight,
-        fontSize: '16px',
+        fontSize: '26px',
+        fontStyle: 'bold',
         align: 'center',
         wordWrap: { width: 540 },
       })
@@ -910,7 +883,7 @@ export class LevelScene extends Phaser.Scene {
       .setPadding(10, 8, 10, 8)
       .setVisible(false);
     this.pausedText = this.add
-      .text(width / 2, (height - TOOLBAR_HEIGHT) / 2, 'PAUSED\nP or Space to resume', {
+      .text(width / 2, (height - TOOLBAR_HEIGHT) / 2, 'PAUSED', {
         ...TEXT_STYLES.title,
         align: 'center',
         color: PALETTE.textLight,
@@ -978,11 +951,11 @@ export class LevelScene extends Phaser.Scene {
       this.cards.set(kind, { bg, text, badge, key: String(i + 1) });
     });
 
-    const toggleY = height - TOOLBAR_HEIGHT - 26;
-    new Button(this, 80, toggleY, 140, 36, 'FLOW ARROWS', () => {
+    const toggleY = height - TOOLBAR_HEIGHT - 36;
+    new Button(this, 80, toggleY, 130, 52, 'FLOW', () => {
       this.map.showFlowArrows = !this.map.showFlowArrows;
     });
-    new Button(this, 230, toggleY, 140, 36, 'GPS TRAILS', () => this.map.replayTrails());
+    new Button(this, 222, toggleY, 130, 52, 'TRAILS', () => this.map.replayTrails());
     this.mainButton = new Button(
       this,
       width - 125,
@@ -993,17 +966,15 @@ export class LevelScene extends Phaser.Scene {
       () => this.onMainButton(),
       PALETTE.warn,
     );
-    this.pauseButton = new Button(this, width - 300, y, 96, 52, 'PAUSE', () => this.togglePause());
-    this.speedButton = new Button(this, width - 415, y, 110, 52, 'SPEED ×1', () =>
-      this.toggleSpeed(),
-    );
+    this.pauseButton = new Button(this, width - 300, y, 96, 64, 'II', () => this.togglePause());
+    this.speedButton = new Button(this, width - 415, y, 110, 64, '▸', () => this.toggleSpeed());
     new Button(
       this,
-      width - 525,
-      y,
-      96,
+      342,
+      toggleY,
+      90,
       52,
-      'RESTART',
+      '↻',
       () => this.scene.restart({ levelId: this.level.id }),
       PALETTE.ink,
     );
@@ -1024,15 +995,7 @@ export class LevelScene extends Phaser.Scene {
   }
 
   private updateHud(): void {
-    const phaseName = {
-      investigate: 'INVESTIGATE',
-      deploy: 'DEPLOY',
-      flow: 'FLOW',
-      results: 'FLOW',
-    }[this.phase];
-    this.header.setText(
-      `LEVEL ${this.level.number} · ${this.level.name.toUpperCase()}    ${phaseName}`,
-    );
+    this.header.setText(`${this.level.number}. ${this.level.name.toUpperCase()}`);
     const t = this.sim?.time ?? 0;
     const now = this.sim ? INTENSITY_LABEL[this.sim.conditions] : 'Dry';
     const next = forecast(this.level, t);
@@ -1043,26 +1006,20 @@ export class LevelScene extends Phaser.Scene {
     this.weatherText.setText(
       this.level.year
         ? this.sim
-          ? `${this.climate().name} year · ${this.climate().monthNames[monthAt(this.level.durationSeconds, t)]} · ${now}`
-          : `${this.climate().name} year · starts in ${this.climate().monthNames[0]}`
+          ? now
+          : `${this.climate().name} year`
         : this.sim
-          ? `Weather: ${now}${ahead}`
+          ? `${now}${ahead}`
           : this.shortForecast(),
     );
     this.updateCalendar(t);
     if (this.sim) {
       const tl = tally(this.sim.items);
       const left = Math.max(0, this.level.durationSeconds - this.sim.time);
-      this.status.setText(
-        `Kept from the ocean: ${Math.round(performance(tl) * 100)}%    Reached the ocean: ${tl.escaped}    Time left: ${Math.ceil(left)}s`,
-      );
+      this.status.setText(`${Math.round(performance(tl) * 100)}%    ${Math.ceil(left)}s`);
       this.progressFill.width = 300 * performance(tl);
     } else {
-      this.status.setText(
-        this.phase === 'investigate'
-          ? 'Scouting: tap places on the map to learn about them. With the GPS tool, each tap also drops a bottle.'
-          : 'Place your equipment, then release the flow.',
-      );
+      this.status.setText('');
       this.progressFill.width = 0;
     }
     if (this.time.now > this.toastUntil) this.toast.setVisible(false);
@@ -1095,23 +1052,15 @@ export class LevelScene extends Phaser.Scene {
     const spots = this.level.slots
       .filter((sl) => sl.sourceId === src.id)
       .map((sl) => (sl.kind === 'bin' ? 'trash bin' : 'storm drain filter'));
+    const n = src.rate >= 0.55 ? 3 : src.rate >= 0.4 ? 2 : 1;
+    const full = [src.label, PLACE_DESCRIPTIONS[src.look], amount, rain, where, ...spots];
     const lines = [
       src.label.toUpperCase(),
-      PLACE_DESCRIPTIONS[src.look],
-      `Litter dropped: ${amount}`,
-      `Washed off when it rains: ${rain}`,
-      `Its rainwater drains into the water ${where} (follow the dotted line)`,
-      spots.length > 0
-        ? `Equipment spots here: ${spots.join(', ')}`
-        : 'No equipment spots right here',
-      ...(this.reusableSources.has(src.id)
-        ? ['Switched to reusables: dropping less litter']
-        : (this.level.inventory.reusables ?? 0) > 0
-          ? ['Not yet switched to reusables']
-          : []),
+      `litter  ${'●'.repeat(n)}${'○'.repeat(3 - n)}`,
+      ...(this.reusableSources.has(src.id) ? ['✓ reusables'] : []),
     ];
-    announce(lines.join('. '));
-    const panelW = 380;
+    announce(full.join('. '));
+    const panelW = 220;
     const panelH = 40 + lines.length * 24;
     const y = Math.max(src.pos.y - 30, this.contentTop());
     const rightX = Math.min(src.pos.x + 40, this.scale.width - panelW - 20);
@@ -1126,7 +1075,7 @@ export class LevelScene extends Phaser.Scene {
           other.pos.y < y + panelH + 36,
       );
     const x = covers(rightX) ? Math.max(20, src.pos.x - 40 - panelW) : rightX;
-    this.inspect.setText(lines.join('\n')).setWordWrapWidth(360).setPosition(x, y).setVisible(true);
+    this.inspect.setText(lines.join('\n')).setWordWrapWidth(220).setPosition(x, y).setVisible(true);
   }
 }
 

@@ -74,7 +74,7 @@ export const LEVEL_5: LevelConfig = {
   id: 'level-5',
   number: 5,
   name: 'Everything Flows Somewhere',
-  intro: 'The whole city drains to the estuary, and a major storm is on its way.',
+  intro: 'A whole city. One big storm.',
   teaches: ['Upstream choices decide what reaches the sea'],
   seed: 505,
   generationSeconds: 54,

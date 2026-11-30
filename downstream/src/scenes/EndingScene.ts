@@ -16,6 +16,7 @@ const HOLD: Record<Step, number> = { results: 6000, reveal: 11000, team: 10000, 
 // Space/Enter/click moves on, Esc jumps to the last screen.
 export class EndingScene extends Phaser.Scene {
   private step = 0;
+  private expanded = false;
   private layer!: Phaser.GameObjects.Container;
   private buttons: Button[] = [];
   private timer: Phaser.Time.TimerEvent | undefined;
@@ -77,7 +78,8 @@ export class EndingScene extends Phaser.Scene {
     if (this.step < STEPS.length - 1) this.show(this.step + 1);
   }
 
-  private show(i: number): void {
+  private show(i: number, keep = false): void {
+    if (!keep) this.expanded = false;
     this.step = i;
     this.layer.removeAll(true);
     this.buttons.forEach((b) => b.destroy());
@@ -93,7 +95,7 @@ export class EndingScene extends Phaser.Scene {
     }
     this.announceStep(step);
     // Relaxed mode: no auto-advance; move on with Space or a tap.
-    if (HOLD[step] > 0 && !progress().relaxed) {
+    if (HOLD[step] > 0 && !progress().relaxed && this.buttons.length === 0) {
       this.timer = this.time.delayedCall(HOLD[step], () => this.next());
     }
   }
@@ -103,6 +105,19 @@ export class EndingScene extends Phaser.Scene {
     this.tweens.add({ targets: t, alpha: 1, duration: 700 });
     this.layer.add(t);
     return t;
+  }
+
+  /** The key sentence first; the rest is behind LEARN MORE. */
+  private bodyText(y: number, full: string, style: Phaser.Types.GameObjects.Text.TextStyle): void {
+    const first = /^.*?[.!?](?=\s|$)/s.exec(full)?.[0] ?? full;
+    this.text(y, this.expanded ? full : first, style);
+    if (this.expanded || first === full) return;
+    this.buttons.push(
+      new Button(this, this.scale.width / 2, this.scale.height * 0.8, 240, 60, 'LEARN MORE', () => {
+        this.expanded = true;
+        this.show(this.step, true);
+      }),
+    );
   }
 
   // Sequence A: totals from your best run of each level.
@@ -119,19 +134,12 @@ export class EndingScene extends Phaser.Scene {
     this.text(
       height * 0.52,
       [
-        `Watersheds protected: ${records.length} of ${LEVELS.length}`,
-        `Litter prevented at the source: ${sum('prevented')}`,
-        `Caught or hauled away: ${sum('intercepted') + sum('removed')}`,
-        `Reached the ocean: ${sum('escaped')}`,
-        `Stars: ${starsEarned} of ${LEVELS.length * 3}`,
+        `${'★'.repeat(starsEarned)}  ${starsEarned} / ${LEVELS.length * 3}`,
+        `${sum('prevented') + sum('intercepted') + sum('removed')} pieces stopped`,
       ].join('\n'),
       { ...TEXT_STYLES.bodyLight, fontSize: '28px', lineSpacing: 12 },
     );
-    this.text(
-      height * 0.84,
-      '(best result in each level, all in-game numbers)',
-      TEXT_STYLES.smallLight,
-    );
+    this.text(height * 0.84, '(in-game numbers)', TEXT_STYLES.smallLight);
   }
 
   // Sequence B: from the pixel-art river to the real bottles.
@@ -154,8 +162,9 @@ export class EndingScene extends Phaser.Scene {
       fontSize: '26px',
       wordWrap: { width: width * 0.7 },
     });
-    this.text(height * 0.68, REVEAL.text, {
+    this.bodyText(height * 0.69, REVEAL.text, {
       ...TEXT_STYLES.bodyLight,
+      fontSize: this.expanded ? '22px' : '27px',
       wordWrap: { width: width * 0.7 },
       lineSpacing: 6,
     });
@@ -169,9 +178,9 @@ export class EndingScene extends Phaser.Scene {
   private team(): void {
     const { width, height } = this.scale;
     this.text(height * 0.16, TEAM.title, { ...TEXT_STYLES.title, color: PALETTE.textLight });
-    this.text(height * 0.44, TEAM.text, {
+    this.bodyText(height * 0.44, TEAM.text, {
       ...TEXT_STYLES.bodyLight,
-      fontSize: '25px',
+      fontSize: this.expanded ? '25px' : '34px',
       wordWrap: { width: width * 0.7 },
       lineSpacing: 8,
     });

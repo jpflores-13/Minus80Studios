@@ -76,7 +76,7 @@ export const LEVEL_4: LevelConfig = {
   id: 'level-4',
   number: 4,
   name: 'The Bottleneck',
-  intro: 'Logs and reeds hold litter for a while… until the water rises.',
+  intro: 'Logs and reeds hold litter… until it floods.',
   teaches: [
     'Banks can snag litter',
     'High water can wash snagged litter loose',

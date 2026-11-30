@@ -66,7 +66,7 @@ export const LEVEL_2: LevelConfig = {
   id: 'level-2',
   number: 2,
   name: 'Two Rivers',
-  intro: 'Two creeks meet in the middle of town. Scout first: where does the litter really go?',
+  intro: 'Two creeks meet. Where does the litter go?',
   teaches: [
     'Confluences gather litter from both forks',
     'Storm-drain filters catch litter before it reaches water',
