@@ -7,9 +7,9 @@ import type { Rng } from '../utils/rng';
 export type DistractorKind = 'particle' | 'fluorescence' | 'noise';
 
 export const DISTRACTOR_LABEL: Record<DistractorKind, string> = {
-  particle: 'Sediment grain glint (not oxygen)',
-  fluorescence: 'Non-oxygen fluorescence (not oxygen)',
-  noise: 'Imaging noise (not oxygen)',
+  particle: 'Just a grain',
+  fluorescence: 'Not oxygen',
+  noise: 'Camera noise',
 };
 
 export interface Distractor {

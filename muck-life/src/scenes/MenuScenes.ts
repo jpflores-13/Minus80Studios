@@ -15,24 +15,20 @@ import { RUSH_MODES } from '../levels/rush';
 import { COLORMAP_LABEL } from '../render/colormap';
 import { drawRushLogo } from '../render/logo';
 import { legendGradient } from '../render/marsh';
+import { stage } from '../render/stage';
+import { isPhone } from '../ui/mobile';
 import { objectiveLabel } from '../systems/session';
 import { announce } from '../ui/announce';
 import { Button } from '../ui/Button';
+import { requestTutorial } from '../ui/Coach';
 import { Menu } from '../ui/Menu';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 
 function backdrop(scene: Phaser.Scene, title: string): void {
-  const { width, height } = scene.scale;
   scene.cameras.main.setBackgroundColor(PALETTE.mud);
   if (!progress().reducedMotion) scene.cameras.main.fadeIn(180);
-  const g = scene.add.graphics();
-  g.fillStyle(PALETTE.sediment, 0.35);
-  g.fillRect(0, height - 140, width, 140);
-  for (let i = 0; i < 70; i++) {
-    g.fillStyle(PALETTE.root, 0.06 + (i % 4) * 0.02);
-    g.fillCircle((i * 151) % width, (i * 71) % height, 1 + (i % 3));
-  }
-  addCenteredText(scene, 56, title, TEXT_STYLES.title);
+  stage(scene);
+  addCenteredText(scene, 56, title, TEXT_STYLES.title).setDepth(6);
 }
 
 const onOff = (v: boolean) => (v ? 'ON' : 'OFF');
@@ -84,36 +80,34 @@ export class LevelIntroScene extends Phaser.Scene {
     const meta = CAMPAIGN_META[data.index]!;
     const cfg = campaignLevel(data.index);
     backdrop(this, `LEVEL ${meta.index + 1}: ${meta.name.toUpperCase()}`);
-    const p = progress();
-    const secs =
-      p.timer === 'untimed'
-        ? 'untimed'
-        : `${Math.round(cfg.duration * (p.timer === 'relaxed' ? 1.5 : p.timer === 'extended' ? 2 : 1))} seconds`;
-    this.add
-      .text(640, 120, meta.briefing.join('\n\n'), {
-        ...TEXT_STYLES.body,
-        align: 'center',
-        wordWrap: { width: 900 },
-      })
-      .setOrigin(0.5, 0);
-    const obj = cfg.objectives.map((o) => `○ ${objectiveLabel(o)}`).join('\n');
-    this.add
-      .text(640, 380, `OBJECTIVES (${secs})\n${obj}`, {
-        ...TEXT_STYLES.body,
-        color: PALETTE.textAmber,
-        align: 'center',
-        lineSpacing: 8,
-      })
-      .setOrigin(0.5, 0);
-    const controls =
-      'Tap / click a pool to document it · Arrows or WASD move the reticle, Space documents, Tab jumps between signals · ' +
-      'V view · Q scan · T threshold · L time-lapse · O region of interest · C chemistry · Esc / P pause · R restart';
-    this.add
-      .text(640, 560, controls, { ...TEXT_STYLES.hint, align: 'center', wordWrap: { width: 1000 } })
-      .setOrigin(0.5, 0);
+    addCenteredText(this, 190, meta.briefing[0] ?? '', {
+      ...TEXT_STYLES.title,
+      fontSize: '38px',
+      align: 'center',
+      wordWrap: { width: 1000 },
+    });
+    const chips = cfg.objectives;
+    const w = 300;
+    chips.forEach((o, i) => {
+      const row = Math.floor(i / 3);
+      const inRow = Math.min(3, chips.length - row * 3);
+      const x = 640 + ((i % 3) - (inRow - 1) / 2) * (w + 24);
+      const y = 350 + row * 110;
+      const g = this.add.graphics();
+      g.fillStyle(PALETTE.ink, 0.75).fillRoundedRect(x - w / 2, y - 44, w, 88, 20);
+      g.lineStyle(3, PALETTE.mint, 0.9).strokeRoundedRect(x - w / 2, y - 44, w, 88, 20);
+      this.add
+        .text(x, y, objectiveLabel(o), {
+          ...TEXT_STYLES.body,
+          fontStyle: 'bold',
+          align: 'center',
+          wordWrap: { width: w - 30 },
+        })
+        .setOrigin(0.5);
+    });
     const start = () => this.scene.start('Play', { kind: 'campaign', index: data.index });
-    new Button(this, 640, 650, 300, 54, 'START (SPACE)', start).setFocus(true);
-    new Button(this, 110, 680, 160, 40, 'BACK (ESC)', () => this.scene.start('Title'));
+    new Button(this, 640, 610, 340, 76, 'START', start).setFocus(true);
+    new Button(this, 110, 670, 160, 60, 'BACK', () => this.scene.start('Title'));
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
       sound.unlock();
       if (e.key === ' ' || e.key === 'Enter' || e.key === 'e') start();
@@ -278,6 +272,7 @@ export class SettingsScene extends Phaser.Scene {
     backdrop(this, 'SETTINGS & ACCESSIBILITY');
     const p = progress;
     const drawLegend = () => {
+      if (isPhone()) return;
       this.legend?.destroy();
       this.legend = legendGradient(this, 1010, 300, 220, 18, p().colormap);
     };
@@ -347,7 +342,10 @@ export class SettingsScene extends Phaser.Scene {
       },
       { label: () => 'BACK', action: () => this.scene.start('Title') },
     ];
-    new Menu(this, left, 520, 110, 600, 46, () => this.scene.start('Title'));
+    const phone = isPhone();
+    if (phone) new Menu(this, left, 330, 130, 590, 92, () => this.scene.start('Title'), 2);
+    else new Menu(this, left, 520, 110, 600, 46, () => this.scene.start('Title'));
+    if (phone) return;
     this.add.text(1010, 270, 'Heatmap preview', TEXT_STYLES.hint);
     this.add.text(1010, 324, '0%                    40% O₂', {
       ...TEXT_STYLES.hint,
@@ -386,6 +384,14 @@ export class MoreScene extends Phaser.Scene {
           action: () => this.scene.start('Ending'),
         },
         {
+          label: () => 'HOW TO PLAY',
+          help: 'Replay the tutorial.',
+          action: () => {
+            requestTutorial('basics');
+            this.scene.start('Play', { kind: 'campaign', index: 0 });
+          },
+        },
+        {
           label: () => 'WATCH THE OPENING',
           action: () => this.scene.start('Opening', { toTitle: true }),
         },
@@ -393,7 +399,7 @@ export class MoreScene extends Phaser.Scene {
         { label: () => 'BACK', action: () => this.scene.start('Title') },
       ],
       640,
-      180,
+      150,
       520,
       72,
       () => this.scene.start('Title'),

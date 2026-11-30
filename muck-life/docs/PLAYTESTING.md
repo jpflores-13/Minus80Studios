@@ -2,26 +2,26 @@
 
 ## Automated balance (every `npm test`)
 
-`tests/bot.ts` autoplays each level: every _N_ seconds it documents one observable region and places
-ROIs near growing tips. At a 2.5 s reaction (a slow human), every level's objectives are met. Score
-targets were set from bot runs at 1.4 s and 2.5 s, so an attentive player earns around 2 stars.
+`tests/bot.ts` autoplays each level. A slow bot (2.5 s, perfect aim) meets every objective. Two-star
+targets are set near a more human bot (1.7 s, misses 15%). Real players should still decide.
 
-| Level | Bot 1.4 s score | Bot 2.5 s score | Target | Avg visible regions |
-| ----- | --------------- | --------------- | ------ | ------------------- |
-| 1     | ~3,300          | ~2,500          | 1,500  | 4                   |
-| 2     | ~18,000         | ~8,700          | 6,000  | 10                  |
-| 3     | ~22,000         | ~11,800         | 8,000  | 15                  |
-| 4     | ~11,800         | ~6,100          | 4,500  | 6                   |
-| 5     | ~12,300         | ~9,900          | 7,000  | 11                  |
-| 6     | ~30,500         | ~16,300         | 10,000 | 19                  |
-| 7     | ~40,500         | ~21,700         | 15,000 | 19                  |
+| Level | Human-like bot | Two-star target | Avg pools on screen |
+| ----- | -------------- | --------------- | ------------------- |
+| 1     | ~2,800         | 2,600           | 4                   |
+| 2     | ~8,400         | 8,000           | 10                  |
+| 3     | ~7,500         | 7,000           | 8                   |
+| 4     | ~8,600         | 7,500           | 6                   |
+| 5     | ~10,500        | 10,000          | 11                  |
+| 6     | ~11,500        | 11,000          | 11 (was 19)         |
+| 7     | ~16,700        | 16,000          | 11 (was 19)         |
 
 ## Browser smoke tests (developer, headless Chrome)
 
 Driven over the DevTools protocol with no runtime errors: splash → opening → Level 1 intro → Levels 1,
 3, 5, 6 autoplayed with screenshots. Verified: smooth heatmap, ✓ repeats, combo/streak HUD, lateral
 clusters, scan button state, the night-shift sky and "Lights out" beat, pools persisting at night, the
-ROI/chemistry overlays, and the landing-page card.
+chemistry overlay, and the landing-page card. (An earlier version of this file said the ROI overlay was
+checked by eye. It was not.)
 
 ## Bugs found by testing
 

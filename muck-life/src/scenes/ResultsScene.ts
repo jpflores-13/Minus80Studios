@@ -6,6 +6,7 @@ import { CAMPAIGN_LENGTH, CAMPAIGN_META } from '../levels/campaign';
 import { emit } from '../integration/yeti';
 import { efficiency, performanceTitle, stars, type ScoreStats } from '../systems/scoring';
 import { announce } from '../ui/announce';
+import { stage } from '../render/stage';
 import { Menu } from '../ui/Menu';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 import type { PlayData } from './PlayScene';
@@ -30,6 +31,7 @@ export class ResultsScene extends Phaser.Scene {
   create(d: ResultsData): void {
     const { width } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.mud);
+    stage(this);
     const s = d.stats;
     const allDone = d.objectives.every((o) => o.done);
     const campaign = d.play.kind === 'campaign' ? d.play : null;
@@ -72,12 +74,12 @@ export class ResultsScene extends Phaser.Scene {
     });
     const headline =
       d.endReason === 'gaps'
-        ? 'Too many pools faded undocumented.'
+        ? 'Too many got away!'
         : campaign
           ? allDone
-            ? 'Observation record complete!'
-            : 'Record incomplete. Try again, or carry on.'
-          : 'Run complete.';
+            ? 'Nailed it!'
+            : 'So close!'
+          : 'Nice run!';
     addCenteredText(this, 100, headline, TEXT_STYLES.body);
     addCenteredText(this, 160, s.score.toLocaleString('en-US'), {
       ...TEXT_STYLES.display,
@@ -90,29 +92,28 @@ export class ResultsScene extends Phaser.Scene {
       { ...TEXT_STYLES.hud, color: PALETTE.textMint },
     );
     const lines = [
-      `Unique observations: ${s.observations}`,
-      `Accuracy: ${Math.round(d.accuracy * 100)}%  (misses ${s.misses}, repeats ${s.duplicates})`,
-      `Longest streak: ×${s.bestStreak}`,
-      `Tracked growth: ${s.tracked} · Fresh emergences: ${s.fresh} · Persistent plumes: ${s.persistent}`,
-      `By tissue: adventitious tips ${s.byOrgan.adventitious} · rhizome apices ${s.byOrgan.rhizome} · lateral plumes ${s.byOrgan.lateral}`,
-      `Night observations: ${s.night}${s.roiEvents ? ` · ROI changes recorded: ${s.roiEvents}` : ''}${s.predictions ? ` · Predictions hit: ${s.predictions}` : ''}`,
+      `Caught ${s.observations}`,
+      `Accuracy ${Math.round(d.accuracy * 100)}%`,
+      `Best streak ×${s.bestStreak}`,
     ];
-    this.add.text(80, 256, lines.join('\n'), { ...TEXT_STYLES.small, lineSpacing: 6 });
+    addCenteredText(this, 278, lines.join('     '), TEXT_STYLES.hud);
     if (d.objectives.length)
-      this.add.text(
-        720,
-        256,
-        'OBJECTIVES\n' +
-          d.objectives
-            .map((o) => `${o.done ? '✓' : '○'} ${o.label} (${Math.min(o.value, o.n)}/${o.n})`)
-            .join('\n'),
-        { ...TEXT_STYLES.small, lineSpacing: 6, wordWrap: { width: 500 } },
+      addCenteredText(
+        this,
+        336,
+        d.objectives.map((o) => `${o.done ? '✓' : '○'} ${o.label}`).join('     '),
+        {
+          ...TEXT_STYLES.small,
+          color: PALETTE.textAmber,
+          align: 'center',
+          wordWrap: { width: 1160 },
+        },
       );
     if (campaign) {
       const note = CAMPAIGN_META[campaign.index]!.scienceNote;
       this.add
-        .text(width / 2, 432, `THE SCIENCE  ${note}`, {
-          ...TEXT_STYLES.small,
+        .text(width / 2, 396, note, {
+          ...TEXT_STYLES.body,
           color: PALETTE.textCyan,
           align: 'center',
           wordWrap: { width: 1050 },
@@ -129,9 +130,7 @@ export class ResultsScene extends Phaser.Scene {
           last
             ? 'CONTINUE TO THE DISCOVERY'
             : `NEXT: ${CAMPAIGN_META[campaign.index + 1]!.name.toUpperCase()}`,
-        help: allDone
-          ? undefined
-          : 'You can always carry on. The science is never locked behind a score.',
+        help: allDone ? undefined : 'You can always carry on.',
         action: () => {
           if (!allDone) clearLevel(campaign.index);
           if (last) {

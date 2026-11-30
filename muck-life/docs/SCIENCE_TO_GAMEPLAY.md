@@ -63,16 +63,19 @@ An 80 × 34 grid of 16 px cells over the sediment holds % air saturation `O`. Ea
 `src/systems/experiments.ts` runs virtual versions of the paper's ROI measurements at the game's
 growth speed. Current results against the paper:
 
-| Quantity                      | Paper          | Model                     |
-| ----------------------------- | -------------- | ------------------------- |
-| Rhizome pool duration         | 78 ± 28 h      | ~73 h                     |
-| Adventitious pool duration    | 95 ± 17 h      | ~92 h                     |
-| Lateral pool duration         | 502 ± 170 h    | ~513 h                    |
-| Region peaks during play      | 25–35%         | 24–34% (median per level) |
-| Diel swing around laterals    | c. 3–5%        | ~3.9%                     |
-| Night minimum around laterals | > 0 (persists) | ~19%                      |
+| Quantity                                                  | Paper          | Model                          |
+| --------------------------------------------------------- | -------------- | ------------------------------ |
+| Rhizome pool duration                                     | 78 ± 28 h      | ~73 h                          |
+| Adventitious pool duration                                | 95 ± 17 h      | ~92 h                          |
+| Lateral pool duration                                     | 502 ± 170 h    | ~513 h                         |
+| Region peaks during play (median per level; test: 18–36%) | 25–35%         | 21–29% (mostly at the low end) |
+| Diel swing around laterals                                | c. 3–5%        | ~3.9%                          |
+| Night minimum around laterals                             | > 0 (persists) | ~19%                           |
 
 These are qualitative checks. The model does not predict real fluxes, emissions, or outcomes.
+
+At one ROI, a single new root raises oxygen by about 20% in the model, below the paper's 25–35%. These
+runs use the game's 2.5× growth speed, and the adventitious-root check allows 2 SE.
 
 ## Targets, observation, and duplicates (`src/systems/regions.ts`)
 

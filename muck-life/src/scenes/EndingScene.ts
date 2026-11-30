@@ -19,6 +19,7 @@ import { emit } from '../integration/yeti';
 import { drawDiscoveryArt, drawRhizobox } from '../render/scienceArt';
 import { runGrowthVsDiel } from '../systems/experiments';
 import { announce } from '../ui/announce';
+import { stage } from '../render/stage';
 import { Button } from '../ui/Button';
 import { TEXT_STYLES } from '../ui/text';
 
@@ -42,6 +43,8 @@ const PANELS: Panel[] = [
 /** The scientific discovery ending: ~60–120 s at a reading pace, paged by the player. */
 export class EndingScene extends Phaser.Scene {
   private index = 0;
+  private more = false;
+  private moreButton!: Button;
   private layer!: Phaser.GameObjects.Container;
   private art!: Phaser.GameObjects.Graphics;
   private t = 0;
@@ -54,14 +57,19 @@ export class EndingScene extends Phaser.Scene {
 
   create(): void {
     this.index = 0;
+    this.more = false;
     this.cameras.main.setBackgroundColor(PALETTE.mud);
+    stage(this);
     this.art = this.add.graphics().setDepth(1);
     this.layer = this.add.container(0, 0).setDepth(2);
     this.progressText = this.add.text(640, 700, '', TEXT_STYLES.hint).setOrigin(0.5, 1).setDepth(3);
-    new Button(this, 1160, 680, 180, 44, 'NEXT ▶ (SPACE)', () => this.go(1)).bg.setDepth(50);
-    new Button(this, 120, 680, 160, 44, '◀ BACK', () => this.go(-1)).bg.setDepth(50);
+    new Button(this, 1150, 660, 200, 64, 'NEXT ▶', () => this.go(1)).bg.setDepth(50);
+    new Button(this, 130, 660, 200, 64, '◀ BACK', () => this.go(-1)).bg.setDepth(50);
+    this.moreButton = new Button(this, 640, 650, 240, 56, 'LEARN MORE', () => this.toggleMore());
+    this.moreButton.bg.setDepth(50);
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
       sound.unlock();
+      if (e.key === 'ArrowDown' || e.key === 'm' || e.key === 'M') return this.toggleMore();
       if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight' || e.key === 'd') this.go(1);
       else if (e.key === 'ArrowLeft' || e.key === 'a') this.go(-1);
       else if (e.key === 'Escape') this.scene.start('Title');
@@ -77,12 +85,19 @@ export class EndingScene extends Phaser.Scene {
     this.show();
   }
 
+  private toggleMore(): void {
+    this.more = !this.more;
+    sound.play('click');
+    this.show();
+  }
+
   private go(d: number): void {
     const n = this.index + d;
     if (n < 0) return;
     if (n >= PANELS.length) return void this.scene.start('Title');
     sound.play('click');
     this.index = n;
+    this.more = false;
     this.show();
   }
 
@@ -112,6 +127,8 @@ export class EndingScene extends Phaser.Scene {
     this.layer.removeAll(true);
     const p = PANELS[this.index]!;
     this.progressText.setText(`${this.index + 1} / ${PANELS.length}`);
+    const hasMore = p.kind === 'discovery' || p.kind === 'methods' || p.kind === 'people';
+    this.moreButton.setVisible(hasMore).setText(this.more ? 'LESS' : 'LEARN MORE');
     let spoken = '';
     switch (p.kind) {
       case 'opener':
@@ -128,14 +145,21 @@ export class EndingScene extends Phaser.Scene {
           640,
         );
         this.text(560, 150, d.title, TEXT_STYLES.title, 660);
-        this.text(560, 260, d.body.replace(/\*/g, ''), TEXT_STYLES.body, 640);
         this.text(
           560,
-          560,
-          `● ${BASIS_LABEL[d.basis]} · Stein & Cardon 2026`,
-          { ...TEXT_STYLES.hint, color: PALETTE.textCyan },
+          280,
+          this.more ? d.body.replace(/\*/g, '') : d.short,
+          this.more ? TEXT_STYLES.body : { ...TEXT_STYLES.title, fontSize: '32px' },
           640,
         );
+        if (this.more)
+          this.text(
+            560,
+            560,
+            `● ${BASIS_LABEL[d.basis]} · Stein & Cardon 2026`,
+            { ...TEXT_STYLES.hint, color: PALETTE.textCyan },
+            640,
+          );
         spoken = `Discovery ${p.i + 1}. ${d.title}. ${d.body.replace(/\*/g, '')}`;
         break;
       }
@@ -146,15 +170,19 @@ export class EndingScene extends Phaser.Scene {
         this.text(
           520,
           70,
-          'HOW THEY DID IT: RHIZOBOXES & PLANAR OPTODES',
+          'HOW THEY DID IT',
           { ...TEXT_STYLES.hud, color: PALETTE.textAmber },
           720,
         );
         this.text(
           520,
-          120,
-          METHODS_EXPLAINER.map((m) => `• ${m}`).join('\n\n'),
-          { ...TEXT_STYLES.small, lineSpacing: 3 },
+          150,
+          this.more
+            ? METHODS_EXPLAINER.map((m) => `• ${m}`).join('\n\n')
+            : 'A glass-sided box of marsh mud.\nA sheet that lights up with oxygen.\nA camera, every few minutes, for days.',
+          this.more
+            ? { ...TEXT_STYLES.small, lineSpacing: 3 }
+            : { ...TEXT_STYLES.title, fontSize: '32px', lineSpacing: 18 },
           720,
         );
         this.text(
@@ -175,12 +203,16 @@ export class EndingScene extends Phaser.Scene {
           1100,
           0.5,
         );
-        const ppl = SCIENTISTS.map((s) => `${s.name}\n${s.role}`).join('\n\n');
+        const ppl = SCIENTISTS.map((s) => (this.more ? `${s.name}\n${s.role}` : s.name)).join(
+          '\n\n',
+        );
         this.text(120, 130, ppl, { ...TEXT_STYLES.body, lineSpacing: 4 }, 1040);
         this.text(
           120,
           420,
-          `${PRIMARY.text}\n${PRIMARY.url}\n\n${MBL_ARTICLE.text}\n\n${FIELD_SITE}`,
+          this.more
+            ? `${PRIMARY.text}\n${PRIMARY.url}\n\n${MBL_ARTICLE.text}\n\n${FIELD_SITE}`
+            : `${PRIMARY.text}\n${PRIMARY.url}`,
           TEXT_STYLES.small,
           1040,
         );

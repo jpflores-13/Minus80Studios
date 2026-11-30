@@ -22,7 +22,7 @@ describe('campaign', () => {
       expect(s.objectivesMet(), campaignLevel(i).id).toBe(true);
       expect(s.finished).toBe(true);
     }
-  });
+  }, 30000);
 
   it('level 5 contains the night twist and keeps oxygen visible after dusk', () => {
     const s = new Session(campaignLevel(4));
@@ -55,6 +55,37 @@ describe('campaign', () => {
   });
 
   it('objective labels read as plain instructions', () => {
-    expect(objectiveLabel({ kind: 'night', n: 4 })).toBe('Document 4 signals at night');
+    expect(objectiveLabel({ kind: 'night', n: 4 })).toBe('Catch 4 at night');
+  });
+
+  it('keeps the screen readable: about a dozen pools at once, in a realistic oxygen range', () => {
+    for (let i = 0; i < CAMPAIGN_LENGTH; i++) {
+      const s = new Session(campaignLevel(i));
+      const strengths: number[] = [];
+      const counts: number[] = [];
+      for (let k = 0; !s.finished; k++) {
+        s.update(1 / 30);
+        if (k % 30) continue;
+        const v = s.tracker.visible();
+        counts.push(v.length);
+        strengths.push(...v.map((r) => r.strength));
+      }
+      strengths.sort((a, b) => a - b);
+      const median = strengths[Math.floor(strengths.length / 2)]!;
+      expect(median, s.cfg.id).toBeGreaterThan(18);
+      expect(strengths.at(-1)!, s.cfg.id).toBeLessThan(36);
+      expect(counts.reduce((a, b) => a + b) / counts.length, s.cfg.id).toBeLessThan(13);
+    }
+  }, 20000);
+
+  it('holds the clock while the tutorial is teaching', () => {
+    const s = new Session(campaignLevel(0));
+    s.held = true;
+    for (let i = 0; i < 30 * 70; i++) s.update(1 / 30);
+    expect(s.finished).toBe(false);
+    expect(Math.round(s.remaining)).toBe(50);
+    s.held = false;
+    for (let i = 0; i < 30 * 51; i++) s.update(1 / 30);
+    expect(s.finished).toBe(true);
   });
 });

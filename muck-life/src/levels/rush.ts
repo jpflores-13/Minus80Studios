@@ -13,22 +13,22 @@ export const RUSH_MODES: { id: RushMode; name: string; help: string }[] = [
   {
     id: 'classic',
     name: 'CLASSIC RUSH',
-    help: '90 seconds. Document as many distinct oxygenation events as you can.',
+    help: '90 seconds. Catch everything.',
   },
   {
     id: 'endless',
     name: 'ENDLESS MUCK',
-    help: 'No clock, but every pool that fades away undocumented is a data gap. Six gaps ends the run.',
+    help: 'No clock. Miss six and it is over.',
   },
   {
     id: 'zen',
     name: 'ZEN OPTODE',
-    help: 'No timer, no penalties, no artefacts. Just watch the roots grow and document what you like.',
+    help: 'No timer, no rush. Just roots.',
   },
   {
     id: 'timelapse',
     name: 'TIME-LAPSE CHALLENGE',
-    help: 'Predict where the next oxygen pools will appear, then fast-forward a day to see. Five rounds.',
+    help: 'Guess where the next glow appears.',
   },
 ];
 
@@ -108,7 +108,7 @@ export function rushConfig(mode: RushMode, seed: number): SessionConfig {
     distractorRate: 0,
     features: ALL_FEATURES,
     objectives: [],
-    targetScore: mode === 'classic' ? 10000 : 0,
+    targetScore: mode === 'classic' ? 11000 : 0,
     music: zen ? 'zen' : 'rush',
     seed,
     maxDataGaps: mode === 'endless' ? ARCADE.endlessDataGaps : 0,

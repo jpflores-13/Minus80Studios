@@ -1,0 +1,25 @@
+import { sound } from '../audio/Sound';
+import { progress } from '../config/progress';
+
+/** This game's look and hooks for the tutorial coach and shared effects (see studio/kit). */
+export const KIT: {
+  game: string;
+  font: string;
+  text: string;
+  ink: string;
+  panel: number;
+  accent: number;
+  good: number;
+  reduced: () => boolean;
+  onStep?: () => void;
+} = {
+  game: '@GAME@',
+  font: '@FONT@',
+  text: '@TEXT@',
+  ink: '@INK@',
+  panel: @PANEL@,
+  accent: @ACCENT@,
+  good: @GOOD@,
+  reduced: () => progress().@REDUCED@,
+  onStep: () => sound.play('@SFX@'),
+};

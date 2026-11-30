@@ -8,7 +8,13 @@ import { DEFAULT_SETTINGS, Session, type SessionSettings } from '../src/systems/
  */
 export function autoplay(
   cfg: SessionConfig,
-  opts: { reactionSec?: number; settings?: SessionSettings; maxSec?: number } = {},
+  opts: {
+    reactionSec?: number;
+    settings?: SessionSettings;
+    maxSec?: number;
+    /** Fraction of attempts that miss, like a person's do. */
+    missRate?: number;
+  } = {},
 ): Session {
   const s = new Session(cfg, opts.settings ?? DEFAULT_SETTINGS);
   const reaction = opts.reactionSec ?? 0.7;
@@ -29,7 +35,10 @@ export function autoplay(
         return 0;
       }
       const r = regions[0];
-      if (r) s.click(r.x, r.y);
+      if (r) {
+        if (s.rng.next() < (opts.missRate ?? 0)) s.click(r.x, 655);
+        else s.click(r.x, r.y);
+      }
     }
     if (cfg.features.roi && s.gameSec >= roiTimer) {
       roiTimer = s.gameSec + 8;

@@ -22,12 +22,14 @@ import { Session, WORLD } from '../systems/session';
 import { clockLabel } from '../systems/daynight';
 import { snapshotValue } from '../systems/oxygen';
 import { announce } from '../ui/announce';
+import { stage } from '../render/stage';
 import { Button } from '../ui/Button';
 import { Grid } from '../ui/Grid';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 
 function page(scene: Phaser.Scene, title: string, back: string): void {
   scene.cameras.main.setBackgroundColor(PALETTE.mud);
+  stage(scene);
   addCenteredText(scene, 44, title, { ...TEXT_STYLES.title, fontSize: '36px' });
   new Button(scene, 100, 690, 160, 40, 'BACK (ESC)', () => scene.scene.start(back));
 }

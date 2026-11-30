@@ -52,7 +52,7 @@ describe('calibration against Stein & Cardon (2026)', () => {
     expect(results.lateralDuration).toBeGreaterThan(3 * results.adventitiousDuration);
   });
 
-  it('pool durations land within ±1 SE-ish of the Table 1 means', () => {
+  it('pool durations land near the Table 1 means (adventitious within 2 SE, the others within 1)', () => {
     const d = MEASURED.poolDurationHours;
     expect(Math.abs(results.adventitiousDuration - d.adventitious.mean)).toBeLessThan(
       2 * d.adventitious.se,

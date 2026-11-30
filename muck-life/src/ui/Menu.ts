@@ -32,17 +32,25 @@ export class Menu {
     w: number,
     gap = 62,
     private readonly onBack?: () => void,
+    columns = 1,
   ) {
+    const perCol = Math.ceil(items.length / columns);
     this.buttons = items.map((item, i) => {
-      const b = new Button(scene, x, y + i * gap, w, Math.min(50, gap - 8), item.label(), () =>
-        this.choose(i),
+      const b = new Button(
+        scene,
+        x + Math.floor(i / perCol) * (w + 30),
+        y + (i % perCol) * gap,
+        w,
+        Math.min(columns > 1 ? 80 : 50, gap - 8),
+        item.label(),
+        () => this.choose(i),
       );
       if (item.enabled && !item.enabled()) b.setEnabled(false);
       b.bg.on('pointerover', () => this.focus(i, false));
       return b;
     });
     this.helpText = scene.add
-      .text(x, y + items.length * gap + 28, '', {
+      .text(x, y + perCol * gap + (columns > 1 ? -30 : 28), '', {
         ...TEXT_STYLES.hint,
         align: 'center',
         wordWrap: { width: Math.max(w + 160, scene.scale.width * 0.7) },

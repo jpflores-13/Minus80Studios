@@ -35,7 +35,7 @@ matched it against the full paper text.
 | Model behaviour                                               | Status                                                                   |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | Simulated pool durations ~73 / 92 / 513 h                     | Tuned to match Table 1 means. Not a prediction.                          |
-| Simulated region peaks 24–34% and diel swing ~3.9%            | Tuned. Gradient-limited release is a simplification.                     |
+| Simulated region peaks 21–29% and diel swing ~3.9%            | Tuned. Gradient-limited release is a simplification.                     |
 | Chemistry overlay (oxygenated microsites vs. oxygen-free mud) | Conceptual only. A 2% cut-off drawn as icons. No reactions are computed. |
 
 ## Open questions for a reviewer

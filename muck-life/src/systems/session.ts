@@ -64,27 +64,41 @@ export interface ObjectiveStatus {
 }
 
 export function objectiveLabel(o: Objective): string {
+  const n = o.n.toLocaleString('en-US');
   switch (o.kind) {
     case 'observations':
-      return `Document ${o.n} oxygenation events`;
+      return `Catch ${n} oxygen pools`;
     case 'tracked':
-      return `Track ${o.n} advancing root tips (re-document after they move)`;
+      return `Re-catch ${n} moving tips`;
     case 'lateral':
-      return `Document ${o.n} lateral-root plumes`;
+      return `Catch ${n} branch plumes`;
     case 'apex':
-      return `Document ${o.n} rhizome-apex pools`;
+      return `Catch ${n} rhizome tips`;
     case 'fresh':
-      return `Catch ${o.n} fresh emergences`;
+      return `Catch ${n} brand-new pools`;
     case 'night':
-      return `Document ${o.n} signals at night`;
+      return `Catch ${n} at night`;
     case 'roi':
-      return `Record ${o.n} oxygen changes with an ROI window`;
+      return `Record ${n} changes with ROI`;
     case 'streak':
-      return `Reach a ${o.n}× observation streak`;
+      return `Reach a ×${n} streak`;
     case 'score':
-      return `Score ${o.n.toLocaleString('en-US')} points`;
+      return `Score ${n}`;
   }
 }
+
+/** One or two words for the HUD chip. */
+export const OBJECTIVE_CHIP: Record<Objective['kind'], string> = {
+  observations: 'POOLS',
+  tracked: 'MOVING TIPS',
+  lateral: 'BRANCHES',
+  apex: 'RHIZOME',
+  fresh: 'NEW',
+  night: 'NIGHT',
+  roi: 'ROI',
+  streak: 'STREAK',
+  score: 'SCORE',
+};
 
 export class Session {
   readonly plant: RootSystem;
@@ -95,7 +109,9 @@ export class Session {
   readonly timelapse = new TimeLapse(ARCADE.timelapseSnapshotHours, ARCADE.timelapseWindowHours);
   readonly rois = new RoiRecorder();
   readonly rng: Rng;
-  readonly duration: number;
+  duration: number;
+  /** Tutorial: the clock (and end checks) wait while the player learns. */
+  held = false;
   gameSec = 0;
   simHour: number;
   thresholdIndex = 1;
@@ -111,6 +127,7 @@ export class Session {
   private wasNight: boolean;
   private twistAt = -1;
   private tipIndex = 0;
+  private heldSec = 0;
   private objectivesDoneAt = -1;
   private pending: SessionEvent[] = [];
   private readonly director: ((ctx: DirectorContext) => void) | undefined;
@@ -182,6 +199,7 @@ export class Session {
   update(dt: number): SessionEvent[] {
     if (this.finished) return this.flush();
     this.gameSec += dt;
+    if (this.held) this.duration += dt;
     this.simCarry += dt * this.cfg.hoursPerSecond;
     while (this.simCarry >= SIM.stepHours) {
       this.simCarry -= SIM.stepHours;
@@ -226,7 +244,8 @@ export class Session {
 
     this.dayNightEvents();
     const tip = this.cfg.tips[this.tipIndex];
-    if (tip && this.gameSec >= tip.at) {
+    if (this.held) this.heldSec += dt;
+    if (tip && !this.held && this.gameSec - this.heldSec >= tip.at) {
       this.tipIndex++;
       this.pending.push({ kind: 'tip', text: tip.text });
     }
@@ -249,6 +268,7 @@ export class Session {
   }
 
   private checkEnd(): void {
+    if (this.held) return;
     const allDone = this.objectiveStatus().every((o) => o.done);
     if (allDone && this.objectivesDoneAt < 0) {
       this.objectivesDoneAt = this.gameSec;

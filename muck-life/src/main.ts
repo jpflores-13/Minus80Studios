@@ -26,11 +26,14 @@ import {
   TopicScene,
 } from './scenes/ScienceScenes';
 import { TitleScene } from './scenes/TitleScene';
-import { installKeyDedupe } from './ui/keys';
+import { CoachScene, trackInput } from './ui/Coach';
+import { watchPerformance } from './ui/fx';
+import { installKeyFix } from './ui/keys';
 import { installTextScaling } from './ui/textScaling';
 
 installTextScaling(textScale);
-installKeyDedupe();
+installKeyFix();
+trackInput();
 
 const game = new Phaser.Game(
   createGameConfig('game-container', [
@@ -55,8 +58,11 @@ const game = new Phaser.Game(
     ReferencesScene,
     LabScene,
     CreditsScene,
+    CoachScene,
   ]),
 );
+
+watchPerformance(game);
 
 if (import.meta.env.DEV) (window as unknown as { __game?: Phaser.Game }).__game = game;
 

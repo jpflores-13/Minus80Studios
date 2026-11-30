@@ -4,8 +4,9 @@ import type { Colormap } from '../config/progress';
 import { SIM } from '../config/tuning';
 import type { Distractor } from '../systems/distractors';
 import type { OxygenField } from '../systems/oxygen';
-import type { Ramet, RootSystem, Segment } from '../systems/plant';
+import type { RootSystem, Segment } from '../systems/plant';
 import { WORLD } from '../systems/session';
+import { dotTexture, glowTexture, light } from '../ui/fx';
 import { colorFor, LEGEND_MAX } from './colormap';
 
 // Placeholder art, drawn procedurally. Every piece here maps to an entry in docs/ASSET_MANIFEST.csv
@@ -35,11 +36,76 @@ export function mixColor(a: number, b: number, t: number): number {
   );
 }
 
-/** Draws the sky, water and the aboveground cattails. */
+/** Paints a canvas texture once and reuses it. */
+function paint(
+  scene: Phaser.Scene,
+  key: string,
+  w: number,
+  h: number,
+  draw: (c: CanvasRenderingContext2D, rnd: () => number) => void,
+  seed = 7,
+): string {
+  if (scene.textures.exists(key)) return key;
+  let s = seed;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const tex = scene.textures.createCanvas(key, w, h)!;
+  draw(tex.context, rnd);
+  tex.refresh();
+  tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+  return key;
+}
+
+const rgba = (c: number, a: number) => `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},${a})`;
+
+function paintSky(
+  c: CanvasRenderingContext2D,
+  stops: [number, string][],
+  hills: [string, number, number][],
+): void {
+  const g = c.createLinearGradient(0, 0, 0, 164);
+  stops.forEach(([p, col]) => g.addColorStop(p, col));
+  c.fillStyle = g;
+  c.fillRect(0, 0, WORLD.width, 180);
+  // Rolling treelines, hazier with distance.
+  for (const [col, base, amp] of hills) {
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(0, 180);
+    for (let x = 0; x <= WORLD.width; x += 4) {
+      const y =
+        base -
+        amp * (0.5 + 0.5 * Math.sin(x * 0.006 + base)) -
+        amp * 0.35 * Math.abs(Math.sin(x * 0.045 + amp)) -
+        amp * 0.16 * Math.abs(Math.sin(x * 0.21));
+      c.lineTo(x, y);
+    }
+    c.lineTo(WORLD.width, 180);
+    c.fill();
+  }
+}
+
+interface Reed {
+  x: number;
+  h: number;
+  lean: number;
+  w: number;
+  shade: number;
+}
+
+/** The marsh above the mud: sky, treelines, sun and moon, reeds, water and cattails. */
 export class Aboveground {
-  private readonly sky: Phaser.GameObjects.Graphics;
+  private readonly night: Phaser.GameObjects.Image;
+  private readonly dusk: Phaser.GameObjects.Image;
+  private readonly sun: Phaser.GameObjects.Image;
+  private readonly sunDisc: Phaser.GameObjects.Image;
+  private readonly moon: Phaser.GameObjects.Image;
+  private readonly moonDisc: Phaser.GameObjects.Image;
+  private readonly clouds: Phaser.GameObjects.Image[] = [];
+  private readonly stars: Phaser.GameObjects.Image[] = [];
+  private readonly flies: { img: Phaser.GameObjects.Image; seed: number }[] = [];
+  private readonly water: Phaser.GameObjects.Graphics;
   private readonly plants: Phaser.GameObjects.Graphics;
-  private readonly stars: { x: number; y: number; r: number }[] = [];
+  private readonly reeds: Reed[] = [];
   private t = 0;
 
   constructor(
@@ -49,135 +115,339 @@ export class Aboveground {
       reducedMotion: false,
     },
   ) {
-    this.sky = scene.add.graphics().setDepth(0);
+    paint(scene, 'sky-day', WORLD.width, 180, (c) =>
+      paintSky(
+        c,
+        [
+          [0, '#5fb4c9'],
+          [0.55, '#b9dfd2'],
+          [1, '#f7e7b8'],
+        ],
+        [
+          ['#9fc4ad', 132, 26],
+          ['#7fa98a', 146, 24],
+          ['#5d8a63', 160, 20],
+        ],
+      ),
+    );
+    paint(scene, 'sky-dusk', WORLD.width, 180, (c) =>
+      paintSky(
+        c,
+        [
+          [0, '#3b3f73'],
+          [0.45, '#b65f78'],
+          [0.8, '#f2a065'],
+          [1, '#ffd48a'],
+        ],
+        [
+          ['#7d5570', 132, 26],
+          ['#573f5c', 146, 24],
+          ['#33304a', 160, 20],
+        ],
+      ),
+    );
+    paint(scene, 'sky-night', WORLD.width, 180, (c) =>
+      paintSky(
+        c,
+        [
+          [0, '#070b1c'],
+          [0.6, '#152347'],
+          [1, '#2c4468'],
+        ],
+        [
+          ['#15223d', 132, 26],
+          ['#0f1a30', 146, 24],
+          ['#0a1222', 160, 20],
+        ],
+      ),
+    );
+    paint(scene, 'cloud', 260, 80, (c, rnd) => {
+      for (let i = 0; i < 26; i++) {
+        const x = 30 + rnd() * 200;
+        const y = 34 + rnd() * 22;
+        const r = 12 + rnd() * 22;
+        const g = c.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, 'rgba(255,255,255,0.35)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        c.fillStyle = g;
+        c.fillRect(0, 0, 260, 80);
+      }
+    });
+    paint(scene, 'moon', 64, 64, (c) => {
+      c.fillStyle = '#f3f1df';
+      c.beginPath();
+      c.arc(32, 32, 22, 0, Math.PI * 2);
+      c.fill();
+      c.globalCompositeOperation = 'destination-out';
+      c.beginPath();
+      c.arc(42, 26, 19, 0, Math.PI * 2);
+      c.fill();
+    });
+    scene.add.image(0, 0, 'sky-day').setOrigin(0).setDepth(0);
+    this.dusk = scene.add.image(0, 0, 'sky-dusk').setOrigin(0).setDepth(0);
+    this.night = scene.add.image(0, 0, 'sky-night').setOrigin(0).setDepth(0);
+    for (let i = 0; i < 46; i++)
+      this.stars.push(
+        scene.add
+          .image((i * 137) % WORLD.width, 6 + ((i * 53) % 104), dotTexture(scene))
+          .setScale(0.12 + (i % 4) * 0.06)
+          .setDepth(0),
+      );
+    this.sun = light(scene, 470, 74, 0xffd27a, 110, 0.55).setDepth(0);
+    this.sunDisc = scene.add.image(470, 74, dotTexture(scene)).setDisplaySize(62, 62).setDepth(0);
+    this.sunDisc.setTint(0xfff3cf);
+    this.moon = light(scene, 820, 70, 0xaec6ff, 100, 0.5).setDepth(0);
+    this.moonDisc = scene.add.image(820, 70, 'moon').setDepth(0);
+    for (let i = 0; i < 5; i++)
+      this.clouds.push(
+        scene.add
+          .image(140 + i * 290, 40 + ((i * 31) % 46), 'cloud')
+          .setScale(0.8 + (i % 3) * 0.35, 0.6 + (i % 2) * 0.25)
+          .setDepth(0),
+      );
+    this.water = scene.add.graphics().setDepth(1);
     this.plants = scene.add.graphics().setDepth(2);
-    for (let i = 0; i < 40; i++)
-      this.stars.push({
-        x: (i * 137) % WORLD.width,
-        y: 8 + ((i * 53) % 120),
-        r: 1 + (i % 3) * 0.5,
+    for (let i = 0; i < 12; i++)
+      this.flies.push({
+        img: scene.add
+          .image(0, 0, glowTexture(scene))
+          .setDisplaySize(16, 16)
+          .setTint(0xd8ff8a)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setDepth(2),
+        seed: i * 1.7,
+      });
+    for (let x = -6; x < WORLD.width + 10; x += 7)
+      this.reeds.push({
+        x: x + ((x * 13) % 5),
+        h: 20 + (((x + 20) * 31) % 38),
+        lean: (((x + 20) * 17) % 13) - 6,
+        w: 2 + ((x + 20) % 3),
+        shade: (((x + 20) * 7) % 10) / 10,
       });
   }
 
   /** light: 0 night … 1 day. */
-  draw(dt: number, light: number, ramets: { x: number; bornAt: number }[], simHour: number): void {
+  draw(
+    dt: number,
+    light01: number,
+    ramets: { x: number; bornAt: number }[],
+    simHour: number,
+  ): void {
     this.t += this.opts.reducedMotion ? 0 : dt;
-    const g = this.sky;
-    g.clear();
-    const top = mixColor(0x0d1322, 0x8fc3cf, light);
-    const bottom = mixColor(0x1d2436, 0xe9dcb4, light);
-    const bands = 10;
-    for (let i = 0; i < bands; i++) {
-      g.fillStyle(mixColor(top, bottom, i / (bands - 1)), 1);
-      g.fillRect(0, (i * 160) / bands, WORLD.width, 160 / bands + 1);
+    const t = this.t;
+    const twilight = 1 - Math.abs(light01 - 0.5) * 2;
+    this.night.setAlpha(Phaser.Math.Clamp(1 - light01 * 1.6, 0, 1));
+    this.dusk.setAlpha(Phaser.Math.Clamp(twilight * 1.2, 0, 1));
+    const dark = 1 - light01;
+    this.stars.forEach((s, i) => s.setAlpha(dark * (0.45 + 0.45 * Math.sin(t * 2 + i))));
+    this.sun.setAlpha(light01 * 0.55).setY(74 + dark * 70);
+    this.sunDisc.setAlpha(light01).setY(74 + dark * 70);
+    this.moon.setAlpha(dark * 0.55);
+    this.moonDisc.setAlpha(dark);
+    this.clouds.forEach((c, i) => {
+      c.setAlpha(0.25 + light01 * 0.6);
+      c.x = ((140 + i * 290 + t * (4 + i)) % (WORLD.width + 320)) - 160;
+    });
+    for (const f of this.flies) {
+      const a = t * 0.5 + f.seed * 3;
+      f.img.setPosition(
+        ((f.seed * 331 + t * 9) % (WORLD.width + 40)) - 20,
+        128 + Math.sin(a) * 26 + Math.sin(a * 2.3) * 8,
+      );
+      f.img.setAlpha(dark * Math.max(0, Math.sin(t * 2.2 + f.seed * 5)) * 0.9);
     }
-    // Stars and moon at night, sun by day.
-    if (light < 0.6) {
-      for (const s of this.stars) {
-        g.fillStyle(PALETTE.cream, (0.6 - light) * (0.5 + 0.5 * Math.sin(this.t * 2 + s.x)));
-        g.fillCircle(s.x, s.y, s.r);
-      }
-      g.fillStyle(0xeef0e0, 1 - light);
-      g.fillCircle(820, 70, 18);
-      g.fillStyle(mixColor(top, bottom, 0.2), 1 - light);
-      g.fillCircle(829, 64, 15);
+    const w = this.water;
+    w.clear();
+    const far = mixColor(0x122033, 0x7fb9b7, light01);
+    const near = mixColor(0x0c1724, 0x3f7f86, light01);
+    for (let i = 0; i < 5; i++) {
+      w.fillStyle(mixColor(far, near, i / 4), 0.96);
+      w.fillRect(0, 158 + i * 4.4, WORLD.width, 5);
     }
-    if (light > 0.05) {
-      g.fillStyle(0xffe9a8, light * 0.35);
-      g.fillCircle(470, 70, 40);
-      g.fillStyle(0xfff2c4, light);
-      g.fillCircle(470, 70, 22);
+    // Glitter path under the sun or moon, and drifting ripples.
+    const gx = light01 > 0.5 ? 470 : 820;
+    for (let i = 0; i < 9; i++) {
+      w.fillStyle(light01 > 0.5 ? 0xfff0c0 : 0xc9d8ff, 0.5 - i * 0.04);
+      w.fillRect(gx - 26 + Math.sin(t * 2 + i * 1.9) * 14, 160 + i * 2, 46 - i * 2, 1.4);
     }
-    // Distant marsh grasses.
-    g.fillStyle(mixColor(0x142018, 0x5e7d4a, light), 1);
-    for (let x = 0; x < WORLD.width; x += 9) {
-      const h = 18 + ((x * 31) % 23);
-      const sway = Math.sin(this.t * 0.9 + x * 0.05) * 2;
-      g.fillTriangle(x, 162, x + 6, 162, x + 3 + sway, 162 - h);
+    w.lineStyle(1.5, mixColor(0x46627a, 0xe4f7ee, light01), 0.55);
+    for (let k = 0; k < 16; k++) {
+      const x = ((k * 97 + t * (8 + (k % 4) * 3)) % (WORLD.width + 80)) - 40;
+      const y = 162 + (k % 5) * 3.4;
+      w.lineBetween(x, y, x + 18 + (k % 3) * 12, y);
     }
-    // Water surface over the sediment.
-    g.fillStyle(mixColor(0x1a2a33, 0x6b9a9e, light), 0.95);
-    g.fillRect(0, 160, WORLD.width, WORLD.soilTop - 160);
-    g.lineStyle(2, mixColor(0x3b5560, 0xd6efe9, light), 0.8);
-    g.beginPath();
-    for (let x = 0; x <= WORLD.width; x += 16) {
-      const y = 161 + Math.sin(this.t * 1.6 + x * 0.04) * 1.5;
-      if (x === 0) g.moveTo(x, y);
-      else g.lineTo(x, y);
-    }
-    g.strokePath();
-
     const p = this.plants;
     p.clear();
+    // Reeds in front of the treeline.
+    for (const r of this.reeds) {
+      const sway = Math.sin(t * 0.9 + r.x * 0.03) * 3;
+      p.fillStyle(
+        mixColor(
+          mixColor(0x0c1813, 0x142519, r.shade),
+          mixColor(0x4f7a45, 0x86a95c, r.shade),
+          light01,
+        ),
+        1,
+      );
+      p.fillTriangle(r.x - r.w, 160, r.x + r.w, 160, r.x + r.lean + sway, 160 - r.h);
+    }
     for (const r of ramets)
-      this.cattail(p, r.x, Math.min(1, (simHour - r.bornAt) / 40 + 0.35), light);
+      this.cattail(p, r.x, Math.min(1, (simHour - r.bornAt) / 40 + 0.35), light01);
   }
 
-  /** One cattail ramet: slender strap leaves (and, optionally, a brown flower spike). */
-  private cattail(
-    g: Phaser.GameObjects.Graphics,
-    x: number,
-    maturity: number,
-    light: number,
-  ): void {
-    const base = WORLD.soilTop - 2;
-    const height = lerp(40, 150, Math.max(0, Math.min(1, maturity)));
-    const leaf = mixColor(0x243621, PALETTE.cattail, 0.35 + light * 0.65);
-    const leafDark = mixColor(0x1a2818, 0x4d6b3f, 0.35 + light * 0.65);
-    const leaves = [-0.5, -0.25, 0, 0.2, 0.42, 0.6];
-    leaves.forEach((lean, i) => {
-      const h = height * (0.72 + ((i * 37) % 30) / 100);
-      const sway = Math.sin(this.t * 1.1 + x * 0.02 + i) * (3 + i * 0.6);
-      const tipX = x + lean * 46 + sway;
-      const tipY = base - h;
-      g.fillStyle(i % 2 === 0 ? leaf : leafDark, 1);
-      g.beginPath();
-      g.moveTo(x - 3, base);
-      g.lineTo(lerp(x, tipX, 0.55) - 2, lerp(base, tipY, 0.55));
-      g.lineTo(tipX, tipY);
-      g.lineTo(lerp(x, tipX, 0.55) + 2, lerp(base, tipY, 0.55));
-      g.lineTo(x + 3, base);
-      g.closePath();
-      g.fillPath();
+  /** One cattail ramet: curved strap leaves with a lit edge (and, optionally, a flower spike). */
+  private cattail(g: Phaser.GameObjects.Graphics, x: number, maturity: number, l: number): void {
+    const base = WORLD.soilTop - 1;
+    const height = lerp(40, 150, Phaser.Math.Clamp(maturity, 0, 1));
+    const blades = [-0.75, 0.8, -0.5, 0.55, -0.25, 0.28, 0.02];
+    blades.forEach((lean, i) => {
+      const h = height * (0.66 + ((i * 37) % 34) / 100);
+      const sway = Math.sin(this.t * 1.1 + x * 0.02 + i * 0.8) * (3 + i * 0.5);
+      const col = mixColor(0x15251a, i % 2 ? 0x5a8049 : 0x7aa35c, 0.3 + l * 0.7);
+      const edge = mixColor(0x2a4450, 0xc9dd8e, 0.2 + l * 0.8);
+      let px = x + (i - 3) * 1.2;
+      let py = base;
+      const seg = 7;
+      for (let k = 1; k <= seg; k++) {
+        const u = k / seg;
+        const nx = x + (i - 3) * 1.2 + lean * 46 * u * u + sway * u * u;
+        const ny = base - h * (u - 0.1 * Math.abs(lean) * u * u);
+        const wd = 6.5 * (1 - u) + 1;
+        g.lineStyle(wd, col, 1).lineBetween(px, py, nx, ny);
+        g.lineStyle(Math.max(0.8, wd * 0.3), edge, 0.8);
+        g.lineBetween(px - wd * 0.28, py, nx - wd * 0.2, ny);
+        px = nx;
+        py = ny;
+      }
     });
     if (this.opts.flowerSpikes && maturity >= 1) {
       const sway = Math.sin(this.t * 0.8 + x) * 3;
       const top = base - height * 1.05;
-      g.lineStyle(3, leafDark, 1);
-      g.lineBetween(x, base, x + sway, top);
-      g.fillStyle(0x6b4428, 1);
-      g.fillRoundedRect(x + sway * 0.8 - 6, top + 14, 12, 38, 6);
-      g.lineStyle(2, 0x8a6a3a, 1);
-      g.lineBetween(x + sway, top + 14, x + sway, top - 2);
+      g.lineStyle(3, mixColor(0x1a2818, 0x6d8a4c, l), 1).lineBetween(x, base, x + sway, top);
+      g.fillStyle(mixColor(0x2c1c12, 0x7a4a28, l), 1);
+      g.fillRoundedRect(x + sway * 0.8 - 7, top + 14, 14, 42, 7);
+      g.fillStyle(mixColor(0x46301f, 0xb27a48, l), 0.9);
+      g.fillRoundedRect(x + sway * 0.8 - 5, top + 17, 4, 34, 2);
+      g.lineStyle(2, 0x8a6a3a, 1).lineBetween(x + sway, top + 14, x + sway, top - 4);
     }
   }
 }
 
-/** The sediment background with grains and organic flecks. Drawn once. */
-export function drawSediment(scene: Phaser.Scene, seed = 3): Phaser.GameObjects.Graphics {
-  const g = scene.add.graphics().setDepth(3);
-  const top = WORLD.soilTop;
-  const h = WORLD.height - top;
-  const layers = [PALETTE.sediment, 0x4a3a2e, 0x3a2f27, PALETTE.mud];
-  layers.forEach((c, i) => {
-    g.fillStyle(c, 1);
-    g.fillRect(0, top + (i * h) / layers.length, WORLD.width, h / layers.length + 1);
-  });
-  // Soften layer boundaries.
-  for (let i = 0; i < 30; i++) {
-    g.fillStyle(PALETTE.mud, 0.06);
-    g.fillRect(0, top + i * (h / 30), WORLD.width, h / 30);
-  }
-  let s = seed;
-  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 900; i++) {
-    const x = rnd() * WORLD.width;
-    const y = top + 4 + rnd() * (h - 4);
-    const k = rnd();
-    g.fillStyle(k < 0.5 ? 0x6f5a47 : k < 0.8 ? 0x2a221c : 0x8a735c, 0.35 + rnd() * 0.4);
-    g.fillCircle(x, y, 0.8 + rnd() * 2.2);
-  }
-  return g;
+/** Layered marsh mud: wavy strata, grains, pebbles, shell bits and old plant fibres. */
+export function drawSediment(scene: Phaser.Scene, seed = 3): Phaser.GameObjects.Image {
+  const H = WORLD.height - WORLD.soilTop;
+  const key = paint(
+    scene,
+    `sediment-${seed}`,
+    WORLD.width,
+    H,
+    (c, rnd) => {
+      const base = c.createLinearGradient(0, 0, 0, H);
+      base.addColorStop(0, '#6b5340');
+      base.addColorStop(0.12, '#564231');
+      base.addColorStop(0.5, '#3a2d25');
+      base.addColorStop(1, '#1b1613');
+      c.fillStyle = base;
+      c.fillRect(0, 0, WORLD.width, H);
+      // Wavy strata.
+      for (let i = 0; i < 15; i++) {
+        const y0 = 10 + (i / 15) * H;
+        const ph = rnd() * 9;
+        c.fillStyle = rgba(i % 2 ? 0x120d0a : 0x8a6a4c, 0.05 + rnd() * 0.07);
+        c.beginPath();
+        c.moveTo(0, y0);
+        for (let x = 0; x <= WORLD.width; x += 12)
+          c.lineTo(x, y0 + Math.sin(x * 0.008 + ph) * 12 + Math.sin(x * 0.03 + ph * 2) * 4);
+        const th = 12 + rnd() * 26;
+        for (let x = WORLD.width; x >= 0; x -= 12)
+          c.lineTo(x, y0 + th + Math.sin(x * 0.007 + ph + 1) * 12);
+        c.fill();
+      }
+      // Soft darker and warmer blotches.
+      for (let i = 0; i < 70; i++) {
+        const x = rnd() * WORLD.width;
+        const y = rnd() * H;
+        const r = 30 + rnd() * 90;
+        const g = c.createRadialGradient(x, y, 0, x, y, r);
+        const col = rnd() < 0.6 ? 0x0e0a08 : 0x7a5638;
+        g.addColorStop(0, rgba(col, 0.16));
+        g.addColorStop(1, rgba(col, 0));
+        c.fillStyle = g;
+        c.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      // Old roots and plant fibres.
+      for (let i = 0; i < 80; i++) {
+        c.strokeStyle = rgba(rnd() < 0.5 ? 0x1a120d : 0x9a7a58, 0.16 + rnd() * 0.2);
+        c.lineWidth = 0.6 + rnd() * 1.6;
+        const x = rnd() * WORLD.width;
+        const y = rnd() * H;
+        c.beginPath();
+        c.moveTo(x, y);
+        c.bezierCurveTo(
+          x + rnd() * 30 - 15,
+          y + 14,
+          x + rnd() * 50 - 25,
+          y + 26,
+          x + rnd() * 60 - 30,
+          y + 30 + rnd() * 34,
+        );
+        c.stroke();
+      }
+      // Grains, lit from above.
+      for (let i = 0; i < 2600; i++) {
+        const x = rnd() * WORLD.width;
+        const y = rnd() * H;
+        const r = 0.5 + rnd() * rnd() * 2.6;
+        const col = [0x8f7355, 0x241b15, 0xa88c6a, 0x5f4c3b][Math.floor(rnd() * 4)]!;
+        c.fillStyle = rgba(col, 0.25 + rnd() * 0.5);
+        c.beginPath();
+        c.arc(x, y, r, 0, 7);
+        c.fill();
+      }
+      // Pebbles and shell fragments.
+      for (let i = 0; i < 46; i++) {
+        const x = rnd() * WORLD.width;
+        const y = 30 + rnd() * (H - 40);
+        const r = 4 + rnd() * 9;
+        c.save();
+        c.translate(x, y);
+        c.rotate(rnd() * 6);
+        c.fillStyle = 'rgba(0,0,0,0.3)';
+        c.beginPath();
+        c.ellipse(1, 2, r, r * 0.7, 0, 0, 7);
+        c.fill();
+        const shell = rnd() < 0.22;
+        const g = c.createLinearGradient(0, -r, 0, r);
+        g.addColorStop(0, shell ? '#cdbfa6' : '#8b7a68');
+        g.addColorStop(1, shell ? '#7d705e' : '#3b312a');
+        c.fillStyle = g;
+        c.beginPath();
+        if (shell) c.arc(0, 0, r * 0.8, Math.PI, 0);
+        else c.ellipse(0, 0, r, r * 0.68, 0, 0, 7);
+        c.fill();
+        if (shell) {
+          c.strokeStyle = 'rgba(60,50,40,0.5)';
+          c.lineWidth = 0.7;
+          for (let k = -2; k <= 2; k++) {
+            c.beginPath();
+            c.moveTo(0, 0);
+            c.lineTo(k * r * 0.35, -r * 0.7);
+            c.stroke();
+          }
+        }
+        c.restore();
+      }
+      // The wet, dark lip where mud meets water.
+      const lip = c.createLinearGradient(0, 0, 0, 22);
+      lip.addColorStop(0, 'rgba(12,20,22,0.75)');
+      lip.addColorStop(1, 'rgba(12,20,22,0)');
+      c.fillStyle = lip;
+      c.fillRect(0, 0, WORLD.width, 22);
+    },
+    seed * 7919 + 11,
+  );
+  return scene.add.image(0, WORLD.soilTop, key).setOrigin(0).setDepth(3);
 }
 
 /** Roots and rhizomes, with young tissue pale and mature tissue browner. */
@@ -215,8 +485,15 @@ export class RootRenderer {
       const b = pts[i]!;
       const age = Math.min(1, (now - b.born) / 120);
       const w = seg.organ === 'adventitious' ? width * (0.65 + 0.35 * (1 - i / pts.length)) : width;
-      g.lineStyle(w, mixColor(young, old, age), alpha);
-      g.lineBetween(a.x, a.y, b.x, b.y);
+      const col = mixColor(young, old, age);
+      g.lineStyle(w, mixColor(col, 0x2a1c12, 0.28), alpha);
+      g.lineBetween(a.x + 0.6, a.y + 0.8, b.x + 0.6, b.y + 0.8);
+      g.lineStyle(w * 0.72, col, alpha);
+      g.lineBetween(a.x - 0.4, a.y - 0.5, b.x - 0.4, b.y - 0.5);
+      if (w > 3) {
+        g.lineStyle(w * 0.22, 0xfff6e0, alpha * 0.55 * (1 - age * 0.6));
+        g.lineBetween(a.x - w * 0.18, a.y - w * 0.22, b.x - w * 0.18, b.y - w * 0.22);
+      }
     }
     const tip = pts[pts.length - 1]!;
     if (seg.organ === 'rhizome') {
@@ -261,6 +538,7 @@ function rank(s: Segment): number {
 /** The optode heatmap: one pixel per grid cell, scaled up with smoothing. */
 export class Heatmap {
   readonly image: Phaser.GameObjects.Image;
+  private readonly bloom: Phaser.GameObjects.Image;
   private readonly tex: Phaser.Textures.CanvasTexture;
   private readonly img: ImageData;
 
@@ -279,6 +557,13 @@ export class Heatmap {
       .setOrigin(0)
       .setDisplaySize(field.cols * field.cell, field.rows * field.cell)
       .setDepth(depth);
+    this.bloom = scene.add
+      .image(field.originX, field.originY, key)
+      .setOrigin(0)
+      .setDisplaySize(field.cols * field.cell, field.rows * field.cell)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setAlpha(0.28)
+      .setDepth(depth + 0.2);
   }
 
   /**
@@ -292,6 +577,7 @@ export class Heatmap {
     values?: (i: number) => number,
   ): void {
     this.image.setVisible(mode !== 'natural');
+    this.bloom.setVisible(mode === 'combined' && map === 'optode');
     if (mode === 'natural') return;
     const { cols, rows, cell, originX } = this.field;
     const d = this.img.data;
@@ -373,8 +659,4 @@ export function legendGradient(
   g.lineStyle(1, PALETTE.cream, 0.6);
   g.strokeRect(x, y, w, h);
   return g;
-}
-
-export function rametsFor(plant: RootSystem): Ramet[] {
-  return plant.ramets;
 }

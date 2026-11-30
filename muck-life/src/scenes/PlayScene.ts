@@ -30,7 +30,13 @@ import { DISTRACTOR_LABEL } from '../systems/distractors';
 import { snapshotValue } from '../systems/oxygen';
 import { isObservable, observability, REGION_LABEL, type Region } from '../systems/regions';
 import { roiRange } from '../systems/roi';
-import { Session, WORLD, type ClickResult, type SessionEvent } from '../systems/session';
+import {
+  OBJECTIVE_CHIP,
+  Session,
+  WORLD,
+  type ClickResult,
+  type SessionEvent,
+} from '../systems/session';
 import {
   actionForKey,
   moveForKey,
@@ -40,12 +46,17 @@ import {
 } from '../systems/settings';
 import { announce } from '../ui/announce';
 import { Button } from '../ui/Button';
+import { shouldPlayTutorial, startCoach } from '../ui/Coach';
+import { burst, light, motes, vignette } from '../ui/fx';
+import { isPhone } from '../ui/mobile';
 import { TEXT_STYLES } from '../ui/text';
 
 export type PlayData =
   { kind: 'campaign'; index: number } | { kind: 'rush'; mode: RushMode; seed: number };
 
-const TOOLBAR_TOP = 676;
+/** Phones get a taller toolbar with finger-sized buttons. */
+const PHONE = isPhone();
+const TOOLBAR_TOP = PHONE ? 640 : 668;
 
 interface Floater {
   text: Phaser.GameObjects.Text;
@@ -203,9 +214,70 @@ export class PlayScene extends Phaser.Scene {
       sound.setQuiet(false);
       this.input.keyboard?.removeAllListeners();
     });
+    this.decorate();
     this.renderAll(0);
+    this.maybeTutorial();
     // Dev builds only: expose the session for automated playtesting.
     if (import.meta.env.DEV) (window as unknown as { __muck?: Session }).__muck = this.session;
+  }
+
+  private decorate(): void {
+    vignette(this, 0x0a0705, 0.6, 14);
+    motes(this, {
+      color: [PALETTE.root, 0x8a735c],
+      count: 26,
+      speedX: [-4, 4],
+      speedY: [-5, 3],
+      scale: [0.1, 0.28],
+      alpha: 0.3,
+      depth: 4,
+      area: { x: 0, y: WORLD.soilTop + 10, w: WORLD.width, h: TOOLBAR_TOP - WORLD.soilTop },
+      add: false,
+    });
+  }
+
+  /** The playable tutorial: the clock waits, nothing can go wrong, and SKIP is always there. */
+  private maybeTutorial(): void {
+    if (this.cfg.id !== 'level1' || !shouldPlayTutorial('basics')) return;
+    const s = this.session;
+    s.held = true;
+    const first = () => {
+      const r = s.observableRegions()[0];
+      return r ? { x: r.x, y: r.y, r: Math.max(44, r.radius) } : null;
+    };
+    let seen = 0;
+    startCoach(this, {
+      id: 'basics',
+      edge: 'bottom',
+      offset: PHONE ? 170 : 130,
+      skipAt: { x: WORLD.width - 16, y: 108 },
+      steps: [
+        {
+          text: {
+            touch: 'Tap the glow',
+            keys: 'Click the glow, or move and press SPACE',
+            pad: 'Aim with the stick, press A',
+          },
+          target: first,
+          done: () => s.stats.observations >= 1,
+        },
+        {
+          text: 'Catch another, fast: combo!',
+          target: first,
+          done: () => s.stats.observations >= 2,
+        },
+        {
+          text: 'Roots grow. New glow appears. Catch it!',
+          enter: () => (seen = s.stats.observations),
+          target: first,
+          done: () => s.stats.observations > seen,
+        },
+      ],
+      onEnd: () => {
+        s.held = false;
+        this.flashBanner('Go!', 1.2);
+      },
+    });
   }
 
   // ------------------------------------------------------------------ HUD
@@ -215,7 +287,7 @@ export class PlayScene extends Phaser.Scene {
     bar.fillStyle(PALETTE.ink, 0.72);
     bar.fillRect(0, 0, WORLD.width, 42);
     const meta = this.data0.kind === 'campaign' ? CAMPAIGN_META[this.data0.index] : null;
-    const title = meta ? `LEVEL ${meta.index + 1} · ${meta.name.toUpperCase()}` : this.cfg.title;
+    const title = meta ? `${meta.index + 1}. ${meta.name.toUpperCase()}` : this.cfg.title;
     this.add.text(14, 10, title, { ...TEXT_STYLES.label, color: PALETTE.textAmber }).setDepth(20);
     this.hudClock = this.add
       .text(14, 48, '', {
@@ -307,30 +379,37 @@ export class PlayScene extends Phaser.Scene {
         .setDepth(30);
     }
     this.add
-      .text(196, TOOLBAR_TOP + 8, '% O₂ sat.\nimaging scale', {
+      .text(204, TOOLBAR_TOP + 6, '% O₂', {
         ...TEXT_STYLES.hint,
         fontSize: '12px',
       })
       .setDepth(30);
     const f = this.cfg.features;
     const tools: { action: InputAction; label: string; on: boolean }[] = [
-      { action: 'view', label: 'VIEW (V)', on: true },
-      { action: 'scan', label: 'SCAN (Q)', on: f.scan },
-      { action: 'threshold', label: 'THRESH (T)', on: f.threshold },
-      { action: 'timelapse', label: 'LAPSE (L)', on: f.timelapse },
-      { action: 'roi', label: 'ROI (O)', on: f.roi },
-      { action: 'chemistry', label: 'CHEM (C)', on: f.chemistry },
-      { action: 'pause', label: 'PAUSE (P)', on: true },
+      { action: 'view', label: 'VIEW', on: true },
+      { action: 'scan', label: 'SCAN', on: f.scan },
+      { action: 'threshold', label: 'LEVEL', on: f.threshold },
+      { action: 'timelapse', label: 'LAPSE', on: f.timelapse },
+      { action: 'roi', label: 'ROI', on: f.roi },
+      { action: 'chemistry', label: 'CHEM', on: f.chemistry },
+      { action: 'pause', label: 'II', on: true },
     ];
     const shown = tools.filter((t) => t.on);
-    const w = 118;
+    const w = PHONE ? 126 : 112;
+    const barH = WORLD.height - TOOLBAR_TOP;
     const startX = WORLD.width - shown.length * (w + 8) + w / 2 - 4;
     shown.forEach((t, i) => {
-      const b = new Button(this, startX + i * (w + 8), TOOLBAR_TOP + 22, w, 34, t.label, () =>
-        this.act(t.action),
+      const b = new Button(
+        this,
+        startX + i * (w + 8),
+        TOOLBAR_TOP + barH / 2,
+        w,
+        barH - 10,
+        t.label,
+        () => this.act(t.action),
       );
       b.bg.setDepth(31);
-      b.label.setDepth(32).setFontSize(14);
+      b.label.setDepth(32).setFontSize(PHONE ? 22 : 17);
       this.buttons[t.action] = b;
     });
   }
@@ -392,7 +471,7 @@ export class PlayScene extends Phaser.Scene {
         const order: ViewMode[] = ['combined', 'imaging', 'natural'];
         this.view = order[(order.indexOf(this.view) + 1) % order.length]!;
         sound.play('imaging');
-        this.flashBanner(`View: ${VIEW_LABEL[this.view]}`, 1.6);
+        this.flashBanner(VIEW_LABEL[this.view], 1.4);
         announce(`View: ${VIEW_LABEL[this.view]}`);
         break;
       }
@@ -417,7 +496,7 @@ export class PlayScene extends Phaser.Scene {
         if (!this.cfg.features.threshold) return void sound.play('deny');
         const i = this.session.cycleThreshold();
         sound.play('click');
-        const msg = `Imaging threshold ${SIM.thresholds[i]}% saturation, ×${ARCADE.thresholdMultiplier[i]} points`;
+        const msg = `${SIM.thresholds[i]}%+ only · points ×${ARCADE.thresholdMultiplier[i]}`;
         this.flashBanner(msg, 2);
         announce(msg);
         break;
@@ -429,12 +508,7 @@ export class PlayScene extends Phaser.Scene {
         if (!this.cfg.features.roi) return void sound.play('deny');
         this.roiArmed = !this.roiArmed;
         sound.play('click');
-        this.flashBanner(
-          this.roiArmed
-            ? 'ROI armed: tap a spot (or press Space) to place a window.'
-            : 'ROI cancelled.',
-          2,
-        );
+        this.flashBanner(this.roiArmed ? 'Now tap a spot' : 'ROI cancelled.', 2);
         announce(this.roiArmed ? 'ROI armed. Choose a spot.' : 'ROI cancelled.');
         break;
       case 'chemistry':
@@ -513,13 +587,22 @@ export class PlayScene extends Phaser.Scene {
           color: PALETTE.amber,
           max: 46,
         });
+        burst(
+          this,
+          r.region.x,
+          r.region.y,
+          [PALETTE.mint, PALETTE.cyan, PALETTE.cream],
+          12 + a.streak * 2,
+          { speed: 170 + a.streak * 14, depth: 11 },
+        );
+        this.glint(r.region.x, r.region.y, 90 + a.streak * 8);
         this.markers.push({ x: r.region.x, y: r.region.y, n: s.stats.observations, age: 0 });
-        const bonus = a.bonuses.map((b) => `${b.label} +${b.points}`).join('\n');
+        const bonus = a.bonuses.map((b) => b.label).join('  ');
         const reading = `${r.region.strength.toFixed(0)}% O₂`;
         this.float(
           r.region.x,
           r.region.y - 20,
-          `+${a.points}${a.streak > 1 ? `  ×${a.multiplier.toFixed(2)}` : ''}\n${reading}${bonus ? `\n${bonus}` : ''}`,
+          `+${a.points}${bonus ? `\n${bonus}` : ''}`,
           PALETTE.textAmber,
         );
         if (!this.reduced) this.cameras.main.shake(60, 0.002);
@@ -532,24 +615,19 @@ export class PlayScene extends Phaser.Scene {
       }
       case 'duplicate':
         sound.play('duplicate');
-        this.float(x, y - 16, '✓ Already in the record\nwait for it to change', PALETTE.textDim);
+        this.float(x, y - 16, '✓ got it', PALETTE.textDim);
         announce('Already documented. Wait for it to grow, move, or change.');
         break;
       case 'cooldown':
         break;
       case 'distractor':
         sound.play('miss');
-        this.float(
-          x,
-          y - 16,
-          `${DISTRACTOR_LABEL[r.distractor.kind]}\nO₂ ${s.readout(x, y).toFixed(0)}%`,
-          PALETTE.textCoral,
-        );
+        this.float(x, y - 16, DISTRACTOR_LABEL[r.distractor.kind], PALETTE.textCoral);
         announce(`${DISTRACTOR_LABEL[r.distractor.kind]}. Combo reset.`);
         break;
       case 'empty':
         sound.play('miss');
-        this.float(x, y - 16, `No oxygen signal: ${r.reading.toFixed(1)}%`, PALETTE.textCoral);
+        this.float(x, y - 16, 'nothing here', PALETTE.textCoral);
         announce(`No oxygen signal here, ${r.reading.toFixed(0)} percent. Combo reset.`);
         break;
     }
@@ -567,7 +645,7 @@ export class PlayScene extends Phaser.Scene {
     if (!this.cfg.features.timelapse || this.challenge) return void sound.play('deny');
     if (this.session.timelapse.length < 4) {
       sound.play('deny');
-      return void this.flashBanner('Not enough images recorded yet.', 1.5);
+      return void this.flashBanner('Nothing recorded yet', 1.5);
     }
     this.playback = { t: 0 };
     sound.play('timelapse');
@@ -666,42 +744,36 @@ export class PlayScene extends Phaser.Scene {
         case 'emerge':
           if (e.plant.kind === 'adventitious') sound.play('emerge');
           else if (e.plant.kind === 'lateral') sound.play('lateral');
-          else if (e.plant.kind === 'ramet')
-            this.flashBanner('A new shoot rises from the rhizome apex.', 2.5);
+          else if (e.plant.kind === 'ramet') this.flashBanner('A new shoot!', 1.6);
           break;
         case 'lost':
           if (this.cfg.maxDataGaps > 0) {
             sound.play('deny');
-            this.float(e.region.x, e.region.y, 'DATA GAP\nfaded undocumented', PALETTE.textCoral);
+            this.float(e.region.x, e.region.y, 'MISSED', PALETTE.textCoral);
             announce('Data gap: a pool faded before you documented it.');
           }
           break;
         case 'roi':
           sound.play('roi');
-          this.float(
-            e.roi.x,
-            e.roi.y - 20,
-            `ROI ${e.roi.id}: OXYGEN CHANGE RECORDED\n+${ARCADE.roiBonus}`,
-            PALETTE.textMint,
-          );
+          this.float(e.roi.x, e.roi.y - 20, `CHANGE! +${ARCADE.roiBonus}`, PALETTE.textMint);
           announce(`ROI ${e.roi.id} recorded an oxygen change.`);
           break;
         case 'dusk':
           sound.setNight(true);
           if (this.cfg.nightTwist) {
             sound.setQuiet(true);
-            this.big('Lights out.\nNo sunlight. No photosynthesis.', 2.4);
-          } else this.flashBanner('Night falls on the marsh.', 2);
+            this.big('Lights out.', 2.2);
+          } else this.flashBanner('Nightfall', 1.6);
           announce('Night. The marsh goes dark.');
           break;
         case 'dawn':
           sound.setNight(false);
-          this.flashBanner('Sunrise. Leaves are photosynthesizing again.', 2);
+          this.flashBanner('Sunrise', 1.6);
           announce('Sunrise.');
           break;
         case 'twist':
           sound.play('twist');
-          this.big('It’s nighttime.\nSo why is there still oxygen down here?', 4.5);
+          this.big('So why is there still oxygen down here?', 4.5);
           this.quietUntil = this.session.gameSec + 4.5;
           announce('It is nighttime. So why is there still oxygen down here?');
           break;
@@ -712,9 +784,7 @@ export class PlayScene extends Phaser.Scene {
         case 'objectives':
           sound.play('win');
           this.flashBanner(
-            this.session.duration === Infinity
-              ? 'All objectives met! Wrapping up…'
-              : 'All objectives met! Keep going for a higher score.',
+            this.session.duration === Infinity ? 'All done!' : 'All done! Keep going!',
             3,
           );
           announce('All objectives met.');
@@ -773,10 +843,7 @@ export class PlayScene extends Phaser.Scene {
     if (c.phase === 'observe' && s.gameSec >= c.until) {
       c.phase = 'predict';
       c.markers = [];
-      this.flashBanner(
-        `Round ${c.round}/${PREDICTION_ROUNDS}: where will NEW oxygen pools appear in the next ${PREDICTION_HOURS} hours? Place ${PREDICTION_MARKERS} markers.`,
-        60,
-      );
+      this.flashBanner(`Tap ${PREDICTION_MARKERS} spots: where will it glow tomorrow?`, 60);
       announce(
         `Round ${c.round}. Predict where new oxygen pools will appear. Place ${PREDICTION_MARKERS} markers.`,
       );
@@ -798,14 +865,17 @@ export class PlayScene extends Phaser.Scene {
       s.scorer.bonus(result.points);
       c.phase = 'result';
       sound.play(result.hits > 0 ? 'win' : 'fail');
-      const msg = `${appeared.length} new pool${appeared.length === 1 ? '' : 's'} appeared. Your predictions: +${result.points} (${result.hits} hit${result.hits === 1 ? '' : 's'}).`;
+      const msg = `${result.hits} hit${result.hits === 1 ? '' : 's'}!  +${result.points}`;
       this.flashBanner(msg, 3.2);
       announce(msg);
       this.resultTimer = 3.2;
     } else if (c.phase === 'result') {
       this.resultTimer -= dt;
       if (this.resultTimer <= 0) {
-        if (c.round >= PREDICTION_ROUNDS) return void s.end('time');
+        if (c.round >= PREDICTION_ROUNDS) {
+          s.end('time');
+          return this.handle(s.update(0));
+        }
         c.round++;
         c.lines = [];
         c.phase = 'observe';
@@ -1065,20 +1135,12 @@ export class PlayScene extends Phaser.Scene {
       g.strokeRect(x - 12, y - 12, 24, 24);
     }
     const v = s.readout(x, y);
-    let label = `O₂ ${v.toFixed(v < 10 ? 1 : 0)}% sat.`;
+    let label = `${v.toFixed(0)}%`;
     if (locked && region) {
       const obs = observability(region, s.simHour, s.gameSec);
-      const status =
-        obs === 'documented' || obs === 'cooldown'
-          ? '✓ in record'
-          : obs === 'new'
-            ? 'undocumented'
-            : obs === 'moved'
-              ? 'moved since documented'
-              : obs === 'changed'
-                ? 'changed since documented'
-                : 'new day: re-measure';
-      label += `\n${REGION_LABEL[region.kind]} · ${status}`;
+      if (obs === 'documented' || obs === 'cooldown') label += '  ✓';
+      else if (obs === 'moved') label += '  MOVED!';
+      else if (obs !== 'new') label += '  AGAIN!';
     }
     this.readoutText.setVisible(true).setText(label);
     const tx =
@@ -1089,17 +1151,17 @@ export class PlayScene extends Phaser.Scene {
   private updateHud(): void {
     const s = this.session;
     this.hudScore.setText(s.stats.score.toLocaleString('en-US'));
-    this.hudCombo.setText(s.stats.streak > 1 ? `STREAK ×${s.stats.streak}` : '');
+    this.hudCombo.setText(s.stats.streak > 1 ? `×${s.stats.streak}` : '');
     const night = s.night;
     this.hudClock.setText(
       s.cfg.dayNight
-        ? `${night ? '☾ NIGHT' : '☀ DAY'} · ${clockLabel(s.simHour)}`
-        : `☀ LIGHTS ALWAYS ON · elapsed ${elapsedLabel(s.simHour - s.cfg.startHour)}`,
+        ? `${night ? '☾' : '☀'} ${clockLabel(s.simHour)}`
+        : `☀ ${elapsedLabel(s.simHour - s.cfg.startHour)}`,
     );
     if (s.duration === Infinity) {
       const gaps = s.cfg.maxDataGaps;
       this.hudTimer.setText(
-        gaps > 0 ? `DATA GAPS ${s.stats.lostEvents}/${gaps}` : `${Math.floor(s.gameSec)}s`,
+        gaps > 0 ? `MISSED ${s.stats.lostEvents}/${gaps}` : `${Math.floor(s.gameSec)}s`,
       );
     } else {
       const rem = Math.ceil(s.remaining);
@@ -1110,22 +1172,16 @@ export class PlayScene extends Phaser.Scene {
     const obj = s.objectiveStatus();
     const c = this.challenge;
     const lines = c
-      ? [`ROUND ${c.round}/${PREDICTION_ROUNDS}`, `Prediction points: ${c.total}`]
-      : obj.map(
-          (o) =>
-            `${o.done ? '✓' : '○'} ${o.label} (${Math.min(o.value, o.objective.n)}/${o.objective.n})`,
+      ? [`ROUND ${c.round}/${PREDICTION_ROUNDS}`, `+${c.total}`]
+      : obj.map((o) =>
+          o.done
+            ? `✓ ${OBJECTIVE_CHIP[o.objective.kind]}`
+            : `${OBJECTIVE_CHIP[o.objective.kind]} ${o.value.toLocaleString('en-US')}/${o.objective.n.toLocaleString('en-US')}`,
         );
-    if (lines.length === 0) lines.push(`Observations: ${s.stats.observations}`);
+    if (lines.length === 0) lines.push(`POOLS ${s.stats.observations}`);
     this.hudObjectives.setText(lines.join('\n'));
-    const scanState = this.cfg.features.scan
-      ? s.gameSec >= s.scanReadyAt
-        ? 'SCAN READY'
-        : `scan ${Math.ceil(s.scanReadyAt - s.gameSec)}s`
-      : '';
-    const thr = this.cfg.features.threshold ? `threshold ${s.threshold}%` : '';
-    this.hudStatus.setText(
-      [VIEW_LABEL[this.view].toLowerCase(), thr, scanState].filter(Boolean).join(' · '),
-    );
+    this.hudStatus.setText(this.session.scanning ? 'SCANNING…' : '');
+    this.hudStatus.setVisible(this.session.scanning);
     this.buttons.scan?.setEnabled(s.gameSec >= s.scanReadyAt);
     this.buttons.roi?.setFocus(this.roiArmed);
     this.buttons.chemistry?.setFocus(this.chemistry);
@@ -1139,11 +1195,17 @@ export class PlayScene extends Phaser.Scene {
     sound.setIntensity(0.2 + growing / 8 + Math.min(0.3, s.stats.streak / 20));
   }
 
+  /** A soft flash of light where an observation lands. */
+  private glint(x: number, y: number, radius: number): void {
+    const l = light(this, x, y, PALETTE.mint, radius, this.reduced ? 0.3 : 0.75).setDepth(11);
+    this.tweens.add({ targets: l, alpha: 0, duration: 380, onComplete: () => l.destroy() });
+  }
+
   private float(x: number, y: number, text: string, color: string): void {
     const t = this.add
       .text(x, y, text, {
         ...TEXT_STYLES.label,
-        fontSize: '16px',
+        fontSize: '24px',
         color,
         align: 'center',
         stroke: '#14110e',

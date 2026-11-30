@@ -1,31 +1,34 @@
 import Phaser from 'phaser';
 
+interface PluginInternals {
+  manager: { queue: KeyboardEvent[] };
+  isActive(): boolean;
+  update(): void;
+}
+
 /**
- * Makes each scene's keyboard plugin emit any given key event at most once per event name.
- *
- * With Phaser 4.2.1, when several key events arrive in the same frame, a scene's keyboard plugin
- * re-delivered the same KeyboardEvent objects to 'keydown' listeners (found in testing: 3 events
- * arrived as 11 calls), so pressing keys quickly skipped ending panels and menu items. Every
- * listener still receives each event once.
+ * Phaser 4.2.1 replays its whole key queue every time another key event arrives in the same frame,
+ * so quick presses were handled several times (menus skipped rows, endings skipped pages). This
+ * gives each scene's keyboard plugin every event exactly once.
  */
-export function installKeyDedupe(): void {
-  const proto = Phaser.Input.Keyboard.KeyboardPlugin.prototype as unknown as {
-    emit: (name: string | symbol, ...args: unknown[]) => boolean;
-    __seen?: Map<string, WeakSet<object>>;
-  };
-  const emit = proto.emit;
-  proto.emit = function (this: typeof proto, name: string | symbol, ...args: unknown[]) {
-    const e = args[0];
-    if (typeof name === 'string' && name.startsWith('key') && typeof e === 'object' && e !== null) {
-      this.__seen ??= new Map();
-      let seen = this.__seen.get(name);
-      if (!seen) {
-        seen = new WeakSet();
-        this.__seen.set(name, seen);
-      }
-      if (seen.has(e)) return false;
-      seen.add(e);
+export function installKeyFix(): void {
+  const proto = Phaser.Input.Keyboard.KeyboardPlugin.prototype as unknown as PluginInternals;
+  const original = proto.update;
+  const seenBy = new WeakMap<object, WeakSet<KeyboardEvent>>();
+  proto.update = function (this: PluginInternals) {
+    if (!this.isActive()) return;
+    let seen = seenBy.get(this);
+    if (!seen) seenBy.set(this, (seen = new WeakSet()));
+    const all = this.manager.queue;
+    const fresh = all.filter((e) => !seen.has(e));
+    if (fresh.length === 0) return;
+    fresh.forEach((e) => seen.add(e));
+    this.manager.queue = fresh;
+    try {
+      original.call(this);
+    } finally {
+      // A handler may have restarted the scene; never lose events other scenes still need.
+      this.manager.queue = all;
     }
-    return emit.call(this, name, ...args);
   };
 }

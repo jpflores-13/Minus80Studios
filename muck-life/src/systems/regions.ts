@@ -10,9 +10,9 @@ import { releaseFactor, type RootSystem, type Segment } from './plant';
 export type RegionKind = 'tip' | 'apex' | 'lateral';
 
 export const REGION_LABEL: Record<RegionKind, string> = {
-  tip: 'Adventitious root tip',
-  apex: 'Rhizome apex',
-  lateral: 'Lateral root plume',
+  tip: 'Root tip',
+  apex: 'Rhizome tip',
+  lateral: 'Branch plume',
 };
 
 export interface Documentation {

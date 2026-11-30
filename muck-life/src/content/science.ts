@@ -76,6 +76,8 @@ export const ALL_CITATIONS: Citation[] = [PRIMARY, MBL_ARTICLE, ...SECONDARY];
 export interface Discovery {
   title: string;
   body: string;
+  /** The one idea shown first; `body` is behind Learn more. */
+  short: string;
   basis: Basis;
   art: 'aerenchyma' | 'rol' | 'growth' | 'roots' | 'night' | 'chemistry' | 'questions';
 }
@@ -86,6 +88,7 @@ export const ENDING_OPENER =
 export const DISCOVERIES: Discovery[] = [
   {
     title: 'Plants can breathe beneath the mud',
+    short: 'Cattails carry air down to their roots through hollow channels, like snorkels.',
     body:
       'Waterlogged marsh mud holds almost no oxygen. Cattails survive with aerenchyma: air-filled ' +
       'tissue running from leaves to rhizomes and roots, like built-in snorkels. In narrow-leaf ' +
@@ -96,6 +99,7 @@ export const DISCOVERIES: Discovery[] = [
   },
   {
     title: 'Roots change their surroundings',
+    short: 'Some of that oxygen leaks into the mud. That leak is what your camera saw.',
     body:
       'Some of that oxygen leaks out of roots into the sediment: radial oxygen loss. What an ' +
       'optode sees is the resulting oxygen *concentration* in the mud, which is release minus ' +
@@ -106,6 +110,7 @@ export const DISCOVERIES: Discovery[] = [
   },
   {
     title: 'Growth matters',
+    short: 'When a root or rhizome grew into empty mud, oxygen jumped from zero to about 25–35%.',
     body:
       'When a new root or rhizome pushed into oxygen-free sediment, oxygen there jumped from zero ' +
       'to about 25–35% of air saturation. Stein & Cardon found belowground growth and ' +
@@ -115,6 +120,7 @@ export const DISCOVERIES: Discovery[] = [
   },
   {
     title: 'Not all roots behave alike',
+    short: 'New roots and rhizomes glowed for days. Their side branches glowed for weeks.',
     body:
       'Pools around new rhizomes and adventitious roots faded from each spot within days ' +
       '(about 78 and 95 hours on average) as the tissue matured. Lateral roots that later burst ' +
@@ -124,6 +130,7 @@ export const DISCOVERIES: Discovery[] = [
   },
   {
     title: 'Oxygenation persists at night',
+    short: 'The lights went out. The oxygen stayed. How is still unclear.',
     body:
       'With the lights off and photosynthesis stopped, pools around growing tissue were still ' +
       'there, and even crept up through the night. Day–night swings were small: about 3% ' +
@@ -134,6 +141,7 @@ export const DISCOVERIES: Discovery[] = [
   },
   {
     title: 'Soil chemistry is complicated',
+    short: 'A little oxygen changes which microbes and reactions can run in the mud.',
     body:
       'Oxygen in otherwise oxygen-free mud lets different microbial processes and chemical ' +
       'reactions run: from decomposition of organic carbon, to consumption of methane, to ' +
@@ -144,6 +152,7 @@ export const DISCOVERIES: Discovery[] = [
   },
   {
     title: 'Important questions remain',
+    short: 'Four lab plants, no greenhouse gas measurements, and plenty left to find out.',
     body:
       'The study did not measure greenhouse gas emissions, so it does not show that cattails ' +
       'raise or lower methane. It followed four lab-grown plants, one after another. The authors ' +
@@ -464,10 +473,9 @@ export const SIMPLIFICATIONS: string[] = [
 // ---------------------------------------------------------------------------------------------
 
 export const CHEMISTRY_LEGEND = {
-  oxic: 'OXYGENATED MICROSITE: aerobic microbes can respire O₂ here (e.g. aerobic decomposition, methane oxidation)',
-  anoxic:
-    'OXYGEN-FREE MUD: anaerobic processes run here (e.g. iron and sulfate reduction, methane production)',
-  note: 'Conceptual sketch only. No chemistry or emissions are calculated.',
+  oxic: 'Oxygen-using microbes can work here',
+  anoxic: 'Microbes here live without oxygen',
+  note: 'Concept sketch only',
 };
 
 export const ENDING_CLOSE = [
