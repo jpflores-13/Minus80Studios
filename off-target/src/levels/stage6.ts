@@ -5,11 +5,7 @@ export const stage6: StageConfig = {
   number: 6,
   name: 'Precision Matters',
   tagline: 'Let the right cut happen. Stop the wrong one.',
-  intro: [
-    'At the end of this road, two CHOPs work side by side.',
-    'The left one is making an edit we want. The right one is at the wrong target.',
-    'They are so close that your burst will reach both. Wait for the good edit to finish, then stop the other before it cuts.',
-  ],
+  intro: ['Let ✓ finish. Then stop ✕!'],
   map: [
     '##############################################################################################################',
     '#.............................##.....................................................................#########',

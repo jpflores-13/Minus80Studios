@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { cellStage } from '../render/cellStage';
 import { PALETTE } from '../config/gameConfig';
 import { progress, record } from '../config/progress';
 import { DIFFICULTIES } from '../config/tuning';
@@ -17,6 +18,7 @@ export class StageSelectScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.setBackgroundColor(PALETTE.night);
+    cellStage(this);
     const { width, height } = this.scale;
     const d = progress().difficulty;
     addCenteredText(this, 50, 'STAGES', TEXT_STYLES.title);

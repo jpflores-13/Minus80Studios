@@ -10,6 +10,9 @@ import { stageOf, timeLeft } from '../systems/boss';
 import { createGame, stepGame, type GameEvent, type GameState } from '../systems/game';
 import { TILE, type Tile } from '../systems/tilemap';
 import { announce } from '../ui/announce';
+import { shouldPlayTutorial, startCoach } from '../ui/Coach';
+import { burst, gradient, light, motes, ring, shake, vignette } from '../ui/fx';
+import { HIRES } from '../ui/hires';
 
 export interface StageData {
   stageId: string;
@@ -56,6 +59,9 @@ export class StageScene extends Phaser.Scene {
   private rollerPool: Phaser.GameObjects.Image[] = [];
   private shockPool: Phaser.GameObjects.Image[] = [];
   private fx!: Phaser.GameObjects.Graphics;
+  private halo!: Phaser.GameObjects.Image;
+  private pickupGlows: Phaser.GameObjects.Image[] = [];
+  private teaching = false;
   private ending = false;
   private lastCountdown = new Map<number, number>();
 
@@ -75,6 +81,8 @@ export class StageScene extends Phaser.Scene {
     );
     this.acc = 0;
     this.ending = false;
+    this.teaching = false;
+    this.pickupGlows = [];
     this.gates = [];
     this.doors = [];
     this.pickups = [];
@@ -89,10 +97,18 @@ export class StageScene extends Phaser.Scene {
     const map = this.game$.map;
     const worldW = map.width * TILE;
     const worldH = map.height * TILE;
+    // On touch screens the ground is lifted clear of the thumb buttons.
+    const lift = this.sys.game.device.input.touch ? 48 : 0;
+    for (let x = 0; lift && x < worldW; x += TILE)
+      for (let k = 0; k < 3; k++)
+        this.add
+          .image(x, worldH + k * TILE, `cell-fill-${(x / TILE + k) % 4}`)
+          .setOrigin(0)
+          .setDepth(2);
     this.cameras.main
       .setBackgroundColor(PALETTE.night)
       .setZoom(ZOOM)
-      .setBounds(0, 0, worldW, worldH)
+      .setBounds(0, 0, worldW, worldH + lift)
       .setRoundPixels(true);
     this.drawBackground(worldW, worldH);
 
@@ -102,10 +118,22 @@ export class StageScene extends Phaser.Scene {
         const t = map.tiles[ty * map.width + tx] ?? 'empty';
         const key = TILE_TEXTURES[t];
         if (!key) continue;
+        const above = ty > 0 ? map.tiles[(ty - 1) * map.width + tx] : 'solid';
+        const below = map.tiles[(ty + 1) * map.width + tx];
+        const v = (tx * 7 + ty * 5) % 4;
         const img = this.add
-          .image(tx * TILE, ty * TILE, key)
+          .image(
+            tx * TILE,
+            ty * TILE,
+            t === 'solid' ? `cell-${above === 'solid' ? 'fill' : 'top'}-${v}` : key,
+          )
           .setOrigin(0)
           .setDepth(t === 'goo' ? 8 : 2);
+        if (t === 'solid' && below && below !== 'solid')
+          this.add
+            .image(tx * TILE, (ty + 1) * TILE, 'cell-shadow')
+            .setOrigin(0)
+            .setDepth(1);
         if (t === 'ledge') img.setOrigin(0, 0);
         if (t === 'gate') this.gates.push(img);
         if (t === 'door') this.doors.push(img);
@@ -118,7 +146,11 @@ export class StageScene extends Phaser.Scene {
     for (const p of this.game$.pods) this.add.image(p.x, p.y - 4, 'pod').setDepth(3);
     for (const p of this.game$.platforms)
       this.platformSprites.push(
-        this.add.tileSprite(p.x, p.y, p.w, 6, 'tile-ledge').setOrigin(0).setDepth(3),
+        this.add
+          .tileSprite(p.x, p.y, p.w, 6, 'tile-ledge')
+          .setTileScale(1 / HIRES)
+          .setOrigin(0)
+          .setDepth(3),
       );
 
     for (const b of this.game$.bosses) {
@@ -127,16 +159,11 @@ export class StageScene extends Phaser.Scene {
       const gene = this.add.image(b.homeX + 22, b.y - 6, 'gene').setDepth(4);
       const body = this.add.image(b.x, b.y, `${kind}-0`).setOrigin(0.5, 1).setDepth(5);
       const guide = this.add.image(b.x - 26, b.y - 40, 'guide').setDepth(6);
-      const signText =
-        role === 'off-target'
-          ? '✕ WRONG TARGET'
-          : role === 'desired'
-            ? '✓ WANTED EDIT'
-            : '✓ RIGHT TARGET';
+      const signText = role === 'off-target' ? '✕' : role === 'desired' ? '✓' : '✓';
       const sign = this.add
         .text(b.homeX + 22, b.y - 58, signText, {
           fontFamily: 'monospace',
-          fontSize: '24px',
+          fontSize: '46px',
           fontStyle: 'bold',
           color: role === 'off-target' ? '#ff8095' : '#9ff0d0',
           backgroundColor: '#0d0a1fcc',
@@ -150,7 +177,15 @@ export class StageScene extends Phaser.Scene {
     }
 
     this.player = this.add.image(0, 0, `${this.game$.hero.id}-idle`).setOrigin(0, 0).setDepth(10);
+    this.halo = light(this, 0, 0, this.game$.hero.color, 44, 0.45).setDepth(9);
     this.fx = this.add.graphics().setDepth(12);
+    for (const p of this.game$.pickups)
+      light(this, p.x, p.y, p.kind === 'bit' ? PALETTE.turquoise : PALETTE.gold, 16, 0.4)
+        .setDepth(3)
+        .setData('pickup', p);
+    this.children.list
+      .filter((o) => o.getData?.('pickup'))
+      .forEach((o) => this.pickupGlows.push(o as Phaser.GameObjects.Image));
     this.cameras.main.startFollow(this.player, true, 0.15, 0.15, 0, 0);
 
     // the banner lives in Hud, which runs at screen resolution; this scene's own camera is
@@ -158,47 +193,137 @@ export class StageScene extends Phaser.Scene {
     // rather than running it inline; calling into Hud right after launch() would race it.
     this.scene.launch('Hud', {
       stage: this,
-      bannerTitle: `STAGE ${stage.number}\n${stage.name.toUpperCase()}`,
-      bannerSub: stage.intro.join(' '),
+      bannerTitle: stage.name.toUpperCase(),
+      bannerSub: stage.intro[0] ?? '',
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scene.stop('Hud');
       sound.setUrgency(1);
     });
     sound.playSong('stage');
+    this.maybeTutorial();
     const offTarget = this.game$.bosses.filter((b) => b.config.role === 'off-target');
     announce(
       `Stage ${stage.number}: ${stage.name}. ${stage.intro.join(' ')} Playing as ${this.game$.hero.name}. ${offTarget.length === 1 ? 'One machine is' : `${offTarget.length} machines are`} at the wrong target. Move right, press jump to jump, and use your power when you are next to it.`,
     );
   }
 
+  /** Stage 1, first time: the machine waits, hearts refill, and nothing can be lost. */
+  private maybeTutorial(): void {
+    if (this.data$.stageId !== 'stage-1' || !shouldPlayTutorial('basics')) return;
+    const s = this.game$;
+    this.teaching = true;
+    const x0 = s.player.x;
+    let jumped = false;
+    this.events.on('jumped', () => (jumped = true));
+    const boss = s.bosses[0]!;
+    const bit = () => {
+      const p = s.pickups.find((q) => !q.taken && q.x > s.player.x - 30);
+      return p ? { x: p.x, y: p.y, r: 12 } : null;
+    };
+    const { width } = this.scale;
+    startCoach(this, {
+      id: 'basics',
+      edge: 'top',
+      offset: 150,
+      skipAt: { x: width - 20, y: 220 },
+      steps: [
+        {
+          text: { touch: 'Run: hold ▶', keys: 'Run: → or D', pad: 'Run: stick' },
+          done: () => Math.abs(s.player.x - x0) > 50,
+        },
+        {
+          text: { touch: 'Tap JUMP', keys: 'Jump: SPACE', pad: 'Jump: A' },
+          done: () => jumped,
+        },
+        { text: 'Grab a ◆', target: bit, done: () => s.bits > 0 },
+        {
+          text: 'Run to CHOP!',
+          done: () => Math.abs(boss.x - s.player.x) < 90,
+        },
+        {
+          text: { touch: 'Stop it! Tap ★', keys: 'Stop it! Press E', pad: 'Stop it! Press X' },
+          target: () => ({ x: boss.x, y: boss.y - 20, r: 34 }),
+          done: () => boss.state === 'stopped',
+        },
+      ],
+      onEnd: () => {
+        this.teaching = false;
+        this.events.off('jumped');
+      },
+    });
+  }
+
   private drawBackground(w: number, h: number): void {
     const reduced = progress().reducedEffects;
-    const bg = this.add.graphics().setDepth(-10).setScrollFactor(0.15, 1);
-    bg.fillGradientStyle(PALETTE.navy, PALETTE.navy, PALETTE.purple, PALETTE.purple, 1).fillRect(
+    gradient(
+      this,
+      `cell-${this.game$.stage.number % 3}`,
+      [
+        [
+          [0, 0x1b1150],
+          [0.5, 0x4b1f7a],
+          [1, 0x0d2a5c],
+        ],
+        [
+          [0, 0x0d2450],
+          [0.5, 0x174a7a],
+          [1, 0x3a1a6a],
+        ],
+        [
+          [0, 0x3a0f4a],
+          [0.5, 0x7a1f5a],
+          [1, 0x1b1150],
+        ],
+      ][this.game$.stage.number % 3] as [number, number][],
       -200,
-      0,
-      w * 0.4 + 800,
-      h,
-    );
+      -100,
+      w + 600,
+      h + 300,
+    ).setDepth(-12);
     const rng = new Phaser.Math.RandomDataGenerator([this.game$.stage.id]);
-    for (let i = 0; i < w / 60; i++) {
-      const key = rng.pick(['blob', 'ribosome']);
-      const img = this.add
-        .image(rng.between(0, w * 0.5 + 400), rng.between(20, h - 40), key)
-        .setScrollFactor(0.4, 1)
-        .setDepth(-8)
-        .setAlpha(0.7);
-      if (!reduced)
-        this.tweens.add({
-          targets: img,
-          y: img.y + rng.between(-6, 6),
-          duration: rng.between(2500, 4500),
-          yoyo: true,
-          repeat: -1,
-          ease: 'Sine.easeInOut',
-        });
-    }
+    // Three depths of organelles drifting in the cytoplasm.
+    [
+      { f: 0.2, scale: 0.8, alpha: 0.28, every: 70 },
+      { f: 0.4, scale: 1.3, alpha: 0.42, every: 95 },
+      { f: 0.6, scale: 2, alpha: 0.3, every: 190 },
+    ].forEach((layer, k) => {
+      for (let x = 0; x < w * layer.f + 600; x += layer.every) {
+        const img = this.add
+          .image(
+            x + rng.between(-30, 30),
+            rng.between(10, h - 20),
+            rng.pick(['bg-mito', 'bg-vesicle', 'bg-vesicle', 'bg-golgi', 'ribosome']),
+          )
+          .setScrollFactor(layer.f, 0.85)
+          .setScale(layer.scale * rng.realInRange(0.7, 1.2))
+          .setAngle(rng.between(-40, 40))
+          .setDepth(-11 + k)
+          .setAlpha(layer.alpha);
+        if (!reduced)
+          this.tweens.add({
+            targets: img,
+            y: img.y + rng.between(-14, 14),
+            angle: img.angle + rng.between(-14, 14),
+            duration: rng.between(2800, 5200),
+            yoyo: true,
+            repeat: -1,
+            ease: 'Sine.easeInOut',
+          });
+      }
+    });
+    motes(this, {
+      color: [PALETTE.mint, 0xffb0f0, PALETTE.gold],
+      count: 60,
+      alpha: 0.6,
+      scale: [0.04, 0.16],
+      depth: -7,
+      area: { x: 0, y: 0, w, h },
+    });
+    vignette(this, 0x05020f, 0.75, 14).setScale(
+      this.scale.width / ZOOM / 256 + 0.1,
+      this.scale.height / ZOOM / 256 + 0.1,
+    );
     const nucleus = this.game$.stage.nucleusFrom;
     if (nucleus !== undefined) {
       // inside the nucleus: a warmer purple, with chromatin drifting in the back
@@ -209,9 +334,10 @@ export class StageScene extends Phaser.Scene {
         .setDepth(-6);
       for (let cx = x + 20; cx < w; cx += 70)
         this.add
-          .image(cx, rng.between(30, h - 60), 'chromatin')
+          .image(cx, rng.between(30, h - 60), 'bg-dna')
+          .setAngle(rng.between(-60, 60))
           .setDepth(-5)
-          .setAlpha(0.8);
+          .setAlpha(0.5);
     }
   }
 
@@ -223,6 +349,10 @@ export class StageScene extends Phaser.Scene {
       let input = this.controls.read();
       while (this.acc >= GAME.step) {
         this.acc -= GAME.step;
+        if (this.teaching) {
+          for (const b of s.bosses) b.elapsed = 0;
+          s.hp = s.maxHp;
+        }
         this.handle(stepGame(s, input, GAME.step));
         // a press only counts once
         input = { ...input, jumpPressed: false, action: false };
@@ -255,6 +385,8 @@ export class StageScene extends Phaser.Scene {
     this.player.setPosition(Math.round(b.x - 2), Math.round(b.y));
     this.player.setFlipX(b.facing < 0).setAlpha(hurt ? 0.4 : 1);
 
+    this.halo.setPosition(b.x + b.w / 2, b.y + b.h / 2);
+    this.pickupGlows.forEach((gl, i) => gl.setVisible(!s.pickups[i]?.taken));
     for (const g of this.gates) g.setTexture(s.gateOpen ? 'tile-gate-open' : 'tile-gate');
     for (const d of this.doors) d.setVisible(!s.hasKey);
     s.pickups.forEach((p, i) => {
@@ -337,21 +469,47 @@ export class StageScene extends Phaser.Scene {
     for (const e of events) {
       switch (e.type) {
         case 'jump':
+          this.events.emit('jumped');
           sound.play('jump');
+          burst(this, this.game$.player.x + 6, this.game$.player.y + 14, 0xffffff, 5, {
+            speed: 34,
+            scale: 0.18,
+            life: 260,
+            depth: 9,
+          });
           break;
         case 'land':
           sound.play('land');
+          burst(this, this.game$.player.x + 6, this.game$.player.y + 14, 0xd8c8ff, 6, {
+            speed: 40,
+            scale: 0.2,
+            life: 300,
+            depth: 9,
+          });
           break;
         case 'bounce':
           sound.play('bounce');
           break;
         case 'pickup':
           sound.play(e.kind === 'bit' ? 'pickup' : 'power');
+          burst(
+            this,
+            this.game$.player.x + 6,
+            this.game$.player.y + 6,
+            e.kind === 'bit' ? PALETTE.turquoise : PALETTE.gold,
+            12,
+            { speed: 80, scale: 0.28, depth: 12 },
+          );
           if (e.kind !== 'bit') announce(POWER_NAMES[e.kind] ?? '');
           break;
         case 'hurt':
           sound.play('hurt');
-          if (!reduced) cam.shake(150, 0.006);
+          shake(this, 150, 0.006);
+          burst(this, this.game$.player.x + 6, this.game$.player.y + 6, PALETTE.red, 14, {
+            speed: 90,
+            scale: 0.3,
+            depth: 12,
+          });
           announce(`Ouch. ${this.game$.hp} health left.`);
           break;
         case 'shieldPop':
@@ -373,9 +531,27 @@ export class StageScene extends Phaser.Scene {
           break;
         case 'burst':
           sound.play('burst');
+          burst(
+            this,
+            this.game$.player.x + 6,
+            this.game$.player.y + 6,
+            [PALETTE.mint, 0xffffff],
+            22,
+            { speed: 130, scale: 0.3, depth: 12 },
+          );
           break;
         case 'stopped': {
           sound.play('stop');
+          {
+            const at = this.game$.bosses[e.boss]!;
+            burst(this, at.x, at.y - 20, [PALETTE.mint, PALETTE.gold, 0xffffff], 50, {
+              speed: 200,
+              scale: 0.4,
+              life: 900,
+              depth: 13,
+            });
+            ring(this, at.x, at.y - 20, PALETTE.mint, 70, 13);
+          }
           if (!reduced) cam.flash(150, 160, 255, 220);
           const name = BOSSES[this.game$.bosses[e.boss]!.config.kind].name;
           announce(

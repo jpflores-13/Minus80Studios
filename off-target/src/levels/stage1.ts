@@ -5,11 +5,7 @@ export const stage1: StageConfig = {
   number: 1,
   name: 'The Wrong Target',
   tagline: 'One chance to stop the cut.',
-  intro: [
-    'GUIDE has led CHOP to the wrong target: GENE.',
-    'Run, jump and climb to CHOP before the countdown runs out.',
-    'When you are close, press ACTION (E, X or the ★ button) to stop it.',
-  ],
+  intro: ['Reach CHOP before it cuts!'],
   map: [
     '#######################################################################################################################',
     '#.....................................................................................................................#',

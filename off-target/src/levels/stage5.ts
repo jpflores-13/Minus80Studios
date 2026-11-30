@@ -5,11 +5,7 @@ export const stage5: StageConfig = {
   number: 5,
   name: 'Know Your Enemy',
   tagline: 'Different machines, different tricks.',
-  intro: [
-    'CHOP is first, then SNIP: a different cutting machine.',
-    'Not every hero can stop every boss. Check the badge over each boss as you get close.',
-    'Step into a hero pod and press ACTION to swap heroes.',
-  ],
+  intro: ['Two machines. Swap heroes at pods.'],
   map: [
     '########################################################################################################################################################',
     '#......................................................................................................................................................#',

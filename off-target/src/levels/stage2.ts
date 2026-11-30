@@ -5,11 +5,7 @@ export const stage2: StageConfig = {
   number: 2,
   name: 'Molecular Mayhem',
   tagline: 'Fast and risky, or slow and safe?',
-  intro: [
-    'The cell is crowded. Up top, the road is fast but things roll at you.',
-    'Down below, the goo is safe but slow. Fall through a gap any time.',
-    'CHOP is already looking for GENE.',
-  ],
+  intro: ['High road or goo? Choose fast.'],
   map: [
     '##############################################################################################################################################################',
     '#............................................................................................................................................................#',

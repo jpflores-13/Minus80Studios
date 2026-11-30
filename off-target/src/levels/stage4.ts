@@ -5,11 +5,7 @@ export const stage4: StageConfig = {
   number: 4,
   name: 'The Decoy',
   tagline: 'Not every cut is the wrong one.',
-  intro: [
-    'Three CHOPs, three targets. Two of them are exactly where they should be.',
-    'Look at the sign above each target: ✓ means CHOP is where it belongs. ✕ means wrong target.',
-    'Stop only the one at the wrong target. Stopping the others costs points.',
-  ],
+  intro: ['Stop the ✕. Leave the ✓.'],
   map: [
     '########################################################################################################################################',
     '#......................................................................................................................................#',

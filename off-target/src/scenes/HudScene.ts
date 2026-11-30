@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
-import { BOSSES, BOSS_STAGES, interaction, STAGE_LABELS } from '../content/characters';
+import { BOSSES, BOSS_STAGES, interaction } from '../content/characters';
 import { PALETTE, ZOOM } from '../config/gameConfig';
-import { DIFFICULTIES } from '../config/tuning';
 import { TouchControls } from '../input/TouchControls';
 import { progressOf, stageOf, timeLeft } from '../systems/boss';
 import type { StageScene } from './StageScene';
@@ -26,40 +25,28 @@ export class HudScene extends Phaser.Scene {
   create(data: { stage: StageScene; bannerTitle?: string; bannerSub?: string }): void {
     this.stage = data.stage;
     this.g = this.add.graphics();
-    this.heroText = this.add.text(20, 52, '', { ...TEXT_STYLES.hud, fontSize: '18px' });
+    this.heroText = this.add.text(20, 52, '', { ...TEXT_STYLES.hud, fontSize: '22px' });
     this.infoText = this.add.text(20, 80, '', {
       ...TEXT_STYLES.hud,
-      fontSize: '16px',
+      fontSize: '20px',
       color: PALETTE.textDim,
     });
     const s = this.stage.game$;
     this.bossTexts = s.bosses.map(() =>
       this.add
-        .text(0, 0, '', { ...TEXT_STYLES.hud, fontSize: '16px', align: 'right' })
+        .text(0, 0, '', { ...TEXT_STYLES.hud, fontSize: '20px', align: 'right' })
         .setOrigin(1, 0),
     );
     this.badges = s.bosses.map(() =>
       this.add
         .text(0, 0, '', {
           ...TEXT_STYLES.hud,
-          fontSize: '16px',
+          fontSize: '20px',
           backgroundColor: '#0d0a1fdd',
           padding: { x: 6, y: 3 },
         })
         .setOrigin(0.5, 1),
     );
-    this.add
-      .text(
-        this.scale.width / 2,
-        12,
-        `STAGE ${s.stage.number} · ${s.stage.name.toUpperCase()} · ${DIFFICULTIES[s.difficulty].name.toUpperCase()}`,
-        {
-          ...TEXT_STYLES.hud,
-          fontSize: '16px',
-          color: PALETTE.textDim,
-        },
-      )
-      .setOrigin(0.5, 0);
     const { width, height } = this.scale;
     this.banner = this.add
       .text(width / 2, height * 0.3, '', { ...TEXT_STYLES.title, align: 'center' })
@@ -69,6 +56,8 @@ export class HudScene extends Phaser.Scene {
     this.bannerSub = this.add
       .text(width / 2, height * 0.3 + 56, '', {
         ...TEXT_STYLES.body,
+        fontSize: '32px',
+        fontStyle: 'bold',
         align: 'center',
         wordWrap: { width: width * 0.8 },
       })
@@ -90,7 +79,7 @@ export class HudScene extends Phaser.Scene {
     this.tweens.add({
       targets: sub ? [this.banner, this.bannerSub] : [this.banner],
       alpha: 0,
-      delay: 4200,
+      delay: 1900,
       duration: 700,
     });
   }
@@ -107,7 +96,7 @@ export class HudScene extends Phaser.Scene {
       g.lineStyle(2, PALETTE.ink, 1).strokeRect(x, 16, 22, 22);
       if (i < s.hp) g.fillStyle(PALETTE.mint, 1).fillRect(x + 8, 22, 6, 10);
     }
-    this.heroText.setText(`${s.hero.name} · ${s.hero.ability}`);
+    this.heroText.setText(s.hero.name);
     const powers = [
       s.sprint > 0 ? `SPRINT ${Math.ceil(s.sprint)}` : '',
       s.shield > 0 ? 'SHIELD' : '',
@@ -128,21 +117,20 @@ export class HudScene extends Phaser.Scene {
       const stage = stageOf(boss);
       const left = Math.ceil(timeLeft(boss));
       const name = BOSSES[boss.config.kind].name;
-      const roleTag =
-        role === 'off-target' ? 'STOP IT' : role === 'desired' ? 'LET IT FINISH' : 'LEAVE IT';
+      const roleTag = role === 'off-target' ? '✕ STOP' : role === 'desired' ? '✓ WAIT' : '✓ LEAVE';
       const status =
         boss.state === 'stopped'
-          ? 'STOPPED ✓'
+          ? '✓'
           : boss.state === 'cut'
             ? role === 'off-target'
               ? 'CUT ✕'
               : 'DONE ✓'
             : boss.frozenFor > 0
-              ? `FROZEN ${Math.ceil(boss.frozenFor)}`
-              : `${STAGE_LABELS[stage]} · ${left}s`;
+              ? `❄ ${Math.ceil(boss.frozenFor)}`
+              : `${left}s`;
       const t = this.bossTexts[i];
       t?.setPosition(x, y)
-        .setText(`${name} · ${roleTag}   ${status}`)
+        .setText(`${roleTag} ${name}   ${status}`)
         .setColor(role === 'off-target' ? PALETTE.textRed : PALETTE.textMint);
       // four-part progress bar: searching, recognition, engagement, cleavage
       const by = y + 26;
@@ -180,19 +168,15 @@ export class HudScene extends Phaser.Scene {
       const r = interaction(s.hero, boss.config.kind, stage);
       const text = r.ok
         ? r.effect === 'freeze'
-          ? `${s.hero.name} CAN FREEZE IT ❄`
-          : `${s.hero.name} CAN STOP IT ✓`
+          ? '❄ FREEZE!'
+          : '✓ NOW!'
         : r.reason === 'too-late'
-          ? 'TOO LATE FOR THIS HERO ⏱'
-          : `${s.hero.name} CAN'T STOP ${name} ✕`;
+          ? 'TOO LATE'
+          : '✕ SWAP HERO';
       badge
         .setVisible(true)
         .setPosition(sx, sy)
-        .setText(
-          role === 'off-target' || role === 'desired'
-            ? text
-            : `RIGHT TARGET: ${text.replace(' ✓', '')}?`,
-        )
+        .setText(role === 'off-target' || role === 'desired' ? text : '✓ LEAVE IT')
         .setColor(r.ok ? PALETTE.textMint : PALETTE.textRed);
     });
   }

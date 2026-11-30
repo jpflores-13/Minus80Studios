@@ -2,17 +2,18 @@ import Phaser from 'phaser';
 import { sound } from '../audio/Sound';
 import { PALETTE } from '../config/gameConfig';
 import { progress, saveProgress } from '../config/progress';
+import { cellStage } from '../render/cellStage';
 import { announce } from '../ui/announce';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 
 // The opening: meet CHOP, GUIDE, GENE and ACE, then straight into Stage 1.
 const CARDS: { sprite: string; scale: number; name: string; line: string }[] = [
-  { sprite: 'chop-0', scale: 6, name: 'CHOP', line: 'A big machine that cuts where it is told.' },
+  { sprite: 'chop-0', scale: 6, name: 'CHOP', line: 'Cuts where it’s told.' },
   { sprite: 'guide', scale: 10, name: 'GUIDE', line: 'Tells CHOP where to go.' },
-  { sprite: 'gene', scale: 7, name: 'GENE', line: 'Today, GUIDE has picked the wrong one.' },
-  { sprite: 'ace-idle', scale: 12, name: 'ACE', line: 'Small. Fast. Able to stop CHOP.' },
+  { sprite: 'gene', scale: 7, name: 'GENE', line: 'Oops. Wrong target!' },
+  { sprite: 'ace-idle', scale: 12, name: 'ACE', line: 'You! Go stop it.' },
 ];
-const LINES = ['The wrong target.', 'One chance to stop the cut.', 'Every second counts.'];
+const LINES: string[] = [];
 
 export class IntroScene extends Phaser.Scene {
   private step = 0;
@@ -26,12 +27,8 @@ export class IntroScene extends Phaser.Scene {
     this.step = 0;
     this.items = [];
     this.cameras.main.setBackgroundColor(PALETTE.night);
-    addCenteredText(
-      this,
-      this.scale.height - 30,
-      'Enter, tap or A: next · Esc: skip',
-      TEXT_STYLES.hint,
-    );
+    cellStage(this);
+    addCenteredText(this, this.scale.height - 30, '▸', TEXT_STYLES.hint);
     const advance = () => this.next();
     this.input.on('pointerup', advance);
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) =>

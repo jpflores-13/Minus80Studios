@@ -51,15 +51,15 @@ export class TouchControls {
       this.objects.push(c, t);
     };
     const bx = 30 + r * 2;
-    const by = height - 30 - r * 2;
+    const by = height - 30 - r * 2.2;
     pad(bx - r * 1.6, by, '◀', 'left');
     pad(bx + r * 1.6, by, '▶', 'right');
-    pad(bx, by - r * 1.5, '▲', 'up');
+    pad(bx, by - r * 1.6, '▲', 'up');
     pad(bx, by + r * 1.5, '▼', 'down');
     pad(width - 40 - r, height - 40 - r, 'JUMP', 'jump', 0x3d6a8f);
     pad(width - 70 - r * 3.2, height - 60 - r * 0.6, '★', 'action', 0x8f3d6a);
     const pause = scene.add
-      .text(width - 20, 150, '❚❚', {
+      .text(width - 20, 130, '❚❚', {
         fontFamily: 'monospace',
         fontSize: '34px',
         color: '#f4f0ff',

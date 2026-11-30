@@ -3,6 +3,7 @@ import { BOSSES, HEROES, type HeroId } from '../content/characters';
 import { PALETTE } from '../config/gameConfig';
 import { progress, saveProgress } from '../config/progress';
 import { getStage } from '../levels';
+import { cellStage } from '../render/cellStage';
 import { Menu } from '../ui/Menu';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 import { unlockedHeroes } from './StageScene';
@@ -17,11 +18,12 @@ export class HeroSelectScene extends Phaser.Scene {
     const stage = getStage(data.stageId);
     this.cameras.main.setBackgroundColor(PALETTE.night);
     const { width, height } = this.scale;
-    addCenteredText(this, 44, `STAGE ${stage.number}: CHOOSE YOUR HERO`, TEXT_STYLES.title);
+    addCenteredText(this, 44, 'CHOOSE YOUR HERO', TEXT_STYLES.title);
+    cellStage(this);
     const kinds = [...new Set(stage.bosses.map((b) => b.kind))]
       .map((k) => BOSSES[k].name)
       .join(' and ');
-    addCenteredText(this, 92, `Coming up: ${kinds}`, {
+    addCenteredText(this, 92, `vs ${kinds}`, {
       ...TEXT_STYLES.hud,
       color: PALETTE.textRed,
     });
@@ -33,13 +35,13 @@ export class HeroSelectScene extends Phaser.Scene {
     heroes.forEach((id, i) => {
       const h = HEROES[id];
       const x = width / 2 + (i - (heroes.length - 1) / 2) * 290;
-      this.add.image(x, 200, `${id}-idle`).setScale(7);
+      this.add.image(x, 210, `${id}-idle`).setScale(10);
       const works = h.works
         .map((w) => `${w.effect === 'freeze' ? 'freezes' : 'stops'} ${BOSSES[w.boss].name}`)
         .join(', ');
       this.add
-        .text(x, 300, `${h.title}\n\n${h.ability}\n\n${h.limitation}\n\n${works}`, {
-          ...TEXT_STYLES.small,
+        .text(x, 310, works, {
+          ...TEXT_STYLES.body,
           align: 'center',
           wordWrap: { width: 260 },
         })

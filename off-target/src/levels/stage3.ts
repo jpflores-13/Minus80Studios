@@ -5,11 +5,7 @@ export const stage3: StageConfig = {
   number: 3,
   name: 'Access Denied',
   tagline: 'Get into the nucleus. Mind the doors.',
-  intro: [
-    'GENE is inside the nucleus, and the only ways in are pores that open and shut.',
-    'Time your run through each one. Grab the Passage Key to open the locked door.',
-    'Moving platforms carry you over the spikes.',
-  ],
+  intro: ['Time the pores. Find the key.'],
   map: [
     '##################################################################################################################################################',
     '#...................................##........................##..############......##...........................................................#',

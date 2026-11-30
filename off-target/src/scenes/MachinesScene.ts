@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { cellStage } from '../render/cellStage';
 import { BOSSES } from '../content/characters';
 import type { BossKind } from '../content/characters';
 import { PALETTE } from '../config/gameConfig';
@@ -17,6 +18,7 @@ export class MachinesScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.night).fadeIn(200);
+    cellStage(this);
     addCenteredText(this, 60, 'THE MACHINES', TEXT_STYLES.title);
 
     const rowH = 220;

@@ -5,6 +5,9 @@ import { progress, saveProgress } from '../config/progress';
 import { DIFFICULTIES, type Difficulty } from '../config/tuning';
 import { STAGES } from '../levels';
 import { Button } from '../ui/Button';
+import { cellStage } from '../render/cellStage';
+import { requestTutorial } from '../ui/Coach';
+import { bob, light } from '../ui/fx';
 import { Menu } from '../ui/Menu';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 
@@ -18,32 +21,17 @@ export class TitleScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.night).fadeIn(400);
-    const reduced = progress().reducedEffects;
-    // a drifting cell interior behind the title
-    for (let i = 0; i < 18; i++) {
-      const img = this.add
-        .image(
-          Phaser.Math.Between(0, width),
-          Phaser.Math.Between(0, height),
-          Phaser.Math.RND.pick(['blob', 'ribosome']),
-        )
-        .setScale(4)
-        .setAlpha(0.5);
-      if (!reduced)
-        this.tweens.add({
-          targets: img,
-          x: img.x - 200,
-          duration: Phaser.Math.Between(9000, 16000),
-          yoyo: true,
-          repeat: -1,
-        });
-    }
-    this.add.image(width * 0.18, height * 0.62, 'ace-idle').setScale(9);
-    this.add.image(width * 0.82, height * 0.6, 'chop-0').setScale(5);
+    cellStage(this);
+    light(this, width * 0.18, height * 0.62, PALETTE.gold, 200, 0.4);
+    light(this, width * 0.82, height * 0.6, PALETTE.magenta, 240, 0.5);
+    const ace = this.add.image(width * 0.18, height * 0.62, 'ace-idle').setScale(14);
+    const chop = this.add.image(width * 0.82, height * 0.58, 'chop-0').setScale(6);
+    bob(this, ace, 18, 900);
+    bob(this, chop, 10, 1400);
     this.add.image(width * 0.82, height * 0.81, 'gene').setScale(4);
 
     // Always visible, not buried in MORE: a one-click way back to the rest of the studio.
-    new Button(this, 104, 34, 150, 34, '-80 STUDIOS', () => (window.location.href = '../'));
+    new Button(this, 122, 42, 200, 52, '-80 STUDIOS', () => (window.location.href = '../'));
     addCenteredText(this, 120, 'OFF TARGET.', TEXT_STYLES.display);
     addCenteredText(this, 196, 'Every second counts.', {
       ...TEXT_STYLES.hud,
@@ -59,6 +47,13 @@ export class TitleScene extends Phaser.Scene {
           action: () =>
             progress().seenIntro ? this.startStage(next.id) : this.scene.start('Intro'),
         },
+        {
+          label: () => 'HOW TO PLAY',
+          action: () => {
+            requestTutorial('basics');
+            this.startStage('stage-1');
+          },
+        },
         { label: () => 'STAGES & TIME TRIALS', action: () => this.scene.start('StageSelect') },
         {
           label: () => `DIFFICULTY: ${DIFFICULTIES[progress().difficulty].name.toUpperCase()}`,
@@ -73,14 +68,9 @@ export class TitleScene extends Phaser.Scene {
         { label: () => 'MORE', action: () => this.scene.start('More') },
       ],
       width / 2,
-      280,
+      262,
       440,
-    );
-    addCenteredText(
-      this,
-      height - 26,
-      'Arrows choose · Enter select · A Minus 80 Studios game',
-      TEXT_STYLES.hint,
+      58,
     );
     sound.playSong('title');
   }

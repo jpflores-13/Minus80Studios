@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { HEROES, HERO_ORDER, type HeroId } from '../content/characters';
 import { PALETTE } from '../config/gameConfig';
-import { outlineTexture } from '../utils/outline';
+import { makeCellArt } from './cell';
+import { sharpTexture } from '../ui/hires';
 
 // All sprites are drawn here, pixel by pixel, in code. Replace any of them by loading an image
 // under the same texture key; nothing else needs to change.
@@ -16,12 +17,7 @@ function tex(
   draw: Draw,
   outline = true,
 ): void {
-  if (scene.textures.exists(key)) return;
-  const g = scene.add.graphics();
-  draw(g);
-  g.generateTexture(key, w, h);
-  g.destroy();
-  if (outline) outlineTexture(scene, key, '#080614');
+  sharpTexture(scene, key, w, h, draw, { outline: outline ? '#080614' : false });
 }
 
 const px = (g: Phaser.GameObjects.Graphics, c: number, x: number, y: number, w = 1, h = 1) =>
@@ -32,22 +28,31 @@ function drawHero(g: Phaser.GameObjects.Graphics, id: HeroId, frame: string, hur
   const body = HEROES[id].color;
   const dark = PALETTE.amber;
   const glow = hurt ? 0x6b5a7a : PALETTE.mint;
-  // capsid head (hexagon-ish)
-  px(g, body, 4, 1, 6, 1);
-  px(g, body, 3, 2, 8, 6);
-  px(g, body, 4, 8, 6, 1);
-  px(g, dark, 3, 7, 8, 1);
+  // capsid head: a faceted hexagon
+  const P = (x: number, y: number) => new Phaser.Math.Vector2(x, y);
+  const hex = [P(7, 0.4), P(11.2, 2.4), P(11.2, 6.8), P(7, 9.2), P(2.8, 6.8), P(2.8, 2.4)];
+  g.fillStyle(body, 1).fillPoints(hex, true);
+  g.fillStyle(0xffffff, 0.28).fillPoints([P(7, 0.4), P(11.2, 2.4), P(7, 4), P(2.8, 2.4)], true);
+  g.fillStyle(dark, 0.55).fillPoints([P(11.2, 6.8), P(7, 9.2), P(2.8, 6.8), P(7, 7.6)], true);
   // glass face with the genome inside
-  px(g, 0x2b2050, 4, 3, 6, 4);
-  px(g, glow, 5, 3, 1, 1);
-  px(g, glow, 6, 4, 1, 1);
-  px(g, glow, 7, 5, 1, 1);
-  px(g, glow, 8, 6, 1, 1);
+  g.fillStyle(0x2b2050, 1).fillRoundedRect(3.6, 2.9, 6.8, 4.2, 1.8);
+  g.lineStyle(0.5, glow, 1);
+  g.beginPath();
+  for (let i = 0; i <= 12; i++) {
+    const x = 4.2 + i * 0.47;
+    const y = 5.9 + Math.sin(i * 1.1) * 0.5;
+    if (i === 0) g.moveTo(x, y);
+    else g.lineTo(x, y);
+  }
+  g.strokePath();
   // eyes
-  px(g, PALETTE.white, 4, 4, 2, 2);
-  px(g, PALETTE.white, 8, 4, 2, 2);
-  px(g, PALETTE.ink, frame === 'blink' ? 4 : 5, 5, 1, frame === 'blink' ? 0.5 : 1);
-  px(g, PALETTE.ink, 9, 5, 1, 1);
+  if (frame === 'blink') {
+    g.fillStyle(PALETTE.white, 1).fillRect(4.4, 4.3, 1.8, 0.4).fillRect(7.8, 4.3, 1.8, 0.4);
+  } else {
+    g.fillStyle(PALETTE.white, 1).fillCircle(5.3, 4.5, 1.15).fillCircle(8.7, 4.5, 1.15);
+    g.fillStyle(PALETTE.ink, 1).fillCircle(5.7, 4.6, 0.6).fillCircle(9.1, 4.6, 0.6);
+    g.fillStyle(PALETTE.white, 1).fillCircle(5.9, 4.3, 0.22).fillCircle(9.3, 4.3, 0.22);
+  }
   // collar and body
   px(g, dark, 6, 9, 2, 2);
   // arms
@@ -95,10 +100,9 @@ function drawChop(g: Phaser.GameObjects.Graphics, color: number, frame: number):
   // lobes
   g.fillStyle(0xd46b98, 1).fillCircle(14, 14, 7).fillCircle(34, 14, 7);
   // eyes
-  px(g, PALETTE.white, 11, 11, 6, 5);
-  px(g, PALETTE.white, 31, 11, 6, 5);
-  px(g, PALETTE.ink, 14, 13, 3, 3);
-  px(g, PALETTE.ink, 31, 13, 3, 3);
+  g.fillStyle(PALETTE.white, 1).fillCircle(14, 14, 4).fillCircle(34, 14, 4);
+  g.fillStyle(PALETTE.ink, 1).fillCircle(15, 14.6, 2).fillCircle(33, 14.6, 2);
+  g.fillStyle(PALETTE.white, 1).fillCircle(15.6, 13.8, 0.7).fillCircle(33.6, 13.8, 0.7);
   // brow: focused, not evil
   px(g, dark, 10, 9, 7, 1);
   px(g, dark, 31, 9, 7, 1);
@@ -118,10 +122,8 @@ function drawSnip(g: Phaser.GameObjects.Graphics, frame: number): void {
   const c = PALETTE.violet;
   g.fillStyle(c, 1).fillTriangle(4, 30, 20, 4, 36, 30);
   g.fillStyle(0x4b2280, 1).fillRect(8, 24, 24, 6);
-  px(g, PALETTE.white, 15, 14, 4, 4);
-  px(g, PALETTE.white, 22, 14, 4, 4);
-  px(g, PALETTE.ink, 16, 16, 2, 2);
-  px(g, PALETTE.ink, 22, 16, 2, 2);
+  g.fillStyle(PALETTE.white, 1).fillCircle(17, 16, 2.4).fillCircle(24, 16, 2.4);
+  g.fillStyle(PALETTE.ink, 1).fillCircle(17.5, 16.4, 1.2).fillCircle(23.5, 16.4, 1.2);
   const swing = [4, 0, 2][frame] ?? 0;
   g.lineStyle(3, 0xd8d8e8, 1);
   g.lineBetween(20, 30, 10 - swing, 38);
@@ -130,6 +132,7 @@ function drawSnip(g: Phaser.GameObjects.Graphics, frame: number): void {
 }
 
 export function makeArt(scene: Phaser.Scene): void {
+  makeCellArt(scene);
   for (const id of HERO_ORDER)
     for (const f of HERO_FRAMES) {
       tex(scene, `${id}-${f}`, 14, 14, (g) => drawHero(g, id, f));

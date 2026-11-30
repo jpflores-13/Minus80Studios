@@ -74,3 +74,60 @@ export function finish(
   tex.refresh();
   tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
 }
+
+/**
+ * Drop-in version: the texture keeps its old logical size (w × h, plus the 1-px outline margin when
+ * outlined), so every existing scale, origin and display size still works, at 8x the detail.
+ */
+export function sharpTexture(
+  scene: Phaser.Scene,
+  key: string,
+  w: number,
+  h: number,
+  draw: (g: Phaser.GameObjects.Graphics) => void,
+  o: { outline?: string | false; shade?: number } = {},
+): void {
+  if (scene.textures.exists(key)) return;
+  if (o.outline === false) {
+    const g = scene.add.graphics();
+    g.scaleCanvas(HIRES, HIRES);
+    draw(g);
+    g.generateTexture(key, w * HIRES, h * HIRES);
+    g.destroy();
+  } else {
+    hiresTexture(scene, key, w, h, draw, {
+      ...(o.outline ? { outline: o.outline } : {}),
+      ...(o.shade === undefined ? {} : { shade: o.shade }),
+    });
+  }
+  const pad = o.outline === false ? 0 : 2;
+  asLogical(scene, key, w + pad, h + pad);
+}
+
+/** Paints a canvas texture at 8x that behaves as if it were w × h. */
+export function sharpCanvas(
+  scene: Phaser.Scene,
+  key: string,
+  w: number,
+  h: number,
+  paint: (c: CanvasRenderingContext2D) => void,
+): void {
+  if (scene.textures.exists(key)) return;
+  const t = scene.textures.createCanvas(key, w * HIRES, h * HIRES)!;
+  t.context.scale(HIRES, HIRES);
+  paint(t.context);
+  t.refresh();
+  asLogical(scene, key, w, h);
+}
+
+function asLogical(scene: Phaser.Scene, key: string, w: number, h: number): void {
+  const texture = scene.textures.get(key);
+  texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+  const source = texture.source[0]!;
+  source.resolution = HIRES;
+  const frame = texture.get() as Phaser.Textures.Frame & {
+    data: { sourceSize: { w: number; h: number } };
+  };
+  frame.data.sourceSize.w = w;
+  frame.data.sourceSize.h = h;
+}

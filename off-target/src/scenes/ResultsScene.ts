@@ -6,6 +6,8 @@ import { STAGES } from '../levels';
 import { DID_YOU_KNOW, randomQuickFact } from '../content/science';
 import { scoreGame, type GameState } from '../systems/game';
 import { announce } from '../ui/announce';
+import { cellStage } from '../render/cellStage';
+import { burst } from '../ui/fx';
 import { Menu } from '../ui/Menu';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 
@@ -21,6 +23,12 @@ export class ResultsScene extends Phaser.Scene {
     const won = s.status === 'won';
     const { width } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.night);
+    cellStage(this);
+    if (won)
+      burst(this, width / 2, 130, [PALETTE.mint, PALETTE.gold, 0xffffff], 70, {
+        speed: 460,
+        life: 1200,
+      });
     addCenteredText(this, 60, won ? 'TARGET PROTECTED!' : 'CUT!', {
       ...TEXT_STYLES.title,
       color: won ? PALETTE.textMint : PALETTE.textRed,
@@ -35,36 +43,24 @@ export class ResultsScene extends Phaser.Scene {
         fontSize: '64px',
       });
       lines.push(
-        `Rescue            ${sc.rescue}`,
-        `Time left         ${sc.time}`,
-        `Accuracy          ${sc.accuracy}`,
-        `Collected         ${sc.bits}`,
-        `No damage         ${sc.noDamage}`,
-        `Route             ${sc.route}`,
-        `Penalties        -${sc.penalties}`,
-        `TOTAL             ${sc.total}${rec.newScore ? '  NEW BEST!' : ''}`,
-        `Clear time        ${s.time.toFixed(2)}s${rec.newTime ? '  NEW RECORD!' : ''}`,
+        `${sc.total}${rec.newScore ? '  BEST!' : ''}`,
+        `${s.time.toFixed(1)}s${rec.newTime ? '  RECORD!' : ''}`,
       );
       summary = `Target protected. ${sc.stars} stars. Score ${sc.total}. Time ${s.time.toFixed(1)} seconds.`;
     } else {
-      lines.push(
-        s.lostReason === 'desired-blocked'
-          ? 'You stopped the edit we wanted. Wait until it finishes next time.'
-          : 'The countdown ran out before you got there.',
-        '',
-        'Try a faster route, a different hero, or Casual difficulty.',
-      );
+      lines.push(s.lostReason === 'desired-blocked' ? 'That was the good one!' : 'Too slow!');
       summary = lines[0] ?? '';
     }
-    this.add.text(width / 2 - 260, 200, lines.join('\n'), {
-      ...TEXT_STYLES.hud,
-      fontSize: '22px',
-      lineSpacing: 8,
+    addCenteredText(this, 290, lines.join('\n'), {
+      ...TEXT_STYLES.title,
+      fontSize: '54px',
+      align: 'center',
+      lineSpacing: 14,
     });
 
     const fact = randomQuickFact(Math.floor(s.time * 1000) + stage.number);
-    addCenteredText(this, 505, `${DID_YOU_KNOW} ${fact}`, {
-      ...TEXT_STYLES.small,
+    addCenteredText(this, 455, `${DID_YOU_KNOW} ${fact}`, {
+      ...TEXT_STYLES.body,
       color: PALETTE.textDim,
       wordWrap: { width: width - 160 },
       align: 'center',
@@ -89,7 +85,7 @@ export class ResultsScene extends Phaser.Scene {
         : []),
       { label: () => 'STAGES', action: () => this.scene.start('StageSelect') },
     ];
-    const menu = new Menu(this, items, width / 2, 575, 420, 58, () =>
+    const menu = new Menu(this, items, width / 2, 550, 420, 60, () =>
       this.scene.start('StageSelect'),
     );
     if (won && items.length > 2) menu.focus(1, false);
