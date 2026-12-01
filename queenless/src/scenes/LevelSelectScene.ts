@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { PALETTE } from '../config/gameConfig';
 import { progress } from '../config/progress';
 import { LEVELS } from '../levels';
+import { comb } from '../render/meadow';
 import { Menu } from '../ui/Menu';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 import { clearedCount } from './TitleScene';
@@ -14,7 +15,8 @@ export class LevelSelectScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.setBackgroundColor(PALETTE.night);
-    const { width, height } = this.scale;
+    comb(this);
+    const { width } = this.scale;
     const cleared = clearedCount();
     addCenteredText(this, 60, 'LEVELS', TEXT_STYLES.title);
     new Menu(
@@ -37,11 +39,10 @@ export class LevelSelectScene extends Phaser.Scene {
         { label: () => 'BACK', action: () => this.scene.start('Title') },
       ],
       width / 2,
-      130,
+      120,
       620,
-      56,
+      72,
       () => this.scene.start('Title'),
     );
-    addCenteredText(this, height - 26, 'Arrows choose · Enter select · Esc back', TEXT_STYLES.hint);
   }
 }

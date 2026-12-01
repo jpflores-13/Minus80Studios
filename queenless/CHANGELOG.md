@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+### Changed (2026-11-30, after playtesting)
+
+- Playable tutorials: fly, gather and deliver (level 1) and the Buzz Pulse (level 2). The clock waits,
+  both can be skipped, and HOW TO PLAY replays the first one.
+- Far less text: picture bars, a clock and a health number, a two-second level banner, "!" bubbles on
+  the bees that noticed a pulse, and LEARN MORE in the ending.
+- New art: painted meadow, fuzzy bees in each worker's colour that face where they fly, detailed
+  flowers, brood cells and honeypots, sunlight, pollen, bursts, and dusk once the queen is gone.
+- Touch: one drag stick (a second finger no longer stops you), a bigger PULSE button that is also
+  there for the mouse, bigger menu rows.
+
+### Fixed (2026-11-30)
+
+- The player could fly out of the world.
+- Quick key presses no longer skip menu rows.
+
 ### Fixed
 
 - The level intro panel (The Daily Buzz's instructions and icon key) was drawn inside the 2x-zoomed

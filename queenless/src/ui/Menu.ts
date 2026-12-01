@@ -36,7 +36,7 @@ export class Menu {
     private readonly onBack?: () => void,
     /** Button height. Only needed when a longer list has to fit a fixed-height canvas with a
      *  gap still wide enough to keep adjacent buttons from touching. */
-    btnHeight = 50,
+    btnHeight = Math.min(66, gap - 8),
   ) {
     this.baseY = y;
     this.rowGap = gap;

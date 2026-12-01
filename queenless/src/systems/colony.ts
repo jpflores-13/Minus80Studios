@@ -256,8 +256,8 @@ function movePlayer(s: ColonyState, input: { dx: number; dy: number }, dt: numbe
   if (!player) return;
   const len = Math.hypot(input.dx, input.dy);
   if (len < 0.05) return;
-  player.pos.x += (input.dx / len) * TUNING.moveSpeed * dt;
-  player.pos.y += (input.dy / len) * TUNING.moveSpeed * dt;
+  player.pos.x = clamp(player.pos.x + (input.dx / len) * TUNING.moveSpeed * dt, -180, 1180);
+  player.pos.y = clamp(player.pos.y + (input.dy / len) * TUNING.moveSpeed * dt, -180, 880);
 }
 
 /** Radius at which the player is "on" a site, same scale as the workers' own arrival check. */

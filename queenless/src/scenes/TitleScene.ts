@@ -4,9 +4,14 @@ import { PALETTE } from '../config/gameConfig';
 import { progress } from '../config/progress';
 import { LEVELS } from '../levels';
 import { Button } from '../ui/Button';
+import { requestTutorial } from '../ui/Coach';
+import { light } from '../ui/fx';
 import { toggleFullscreen } from '../ui/fullscreen';
+import { CHARACTER_ORDER } from '../content/characters';
+import { beeKey } from '../render/art';
+import { comb } from '../render/meadow';
 import { Menu } from '../ui/Menu';
-import { addCenteredText, TEXT_STYLES } from '../ui/text';
+import { TEXT_STYLES } from '../ui/text';
 
 /** How many levels have a saved best score, used to gate the next one and the title's label. */
 export function clearedCount(): number {
@@ -19,28 +24,44 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
-    const { width, height } = this.scale;
+    const { height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.night).fadeIn(300);
-    const bee = this.add
-      .image(width * 0.18, height * 0.6, 'bee-0')
-      .setScale(6)
-      .setTint(0xe8b84b);
-    if (!progress().reducedEffects)
-      this.tweens.add({
-        targets: bee,
-        angle: -8,
-        duration: 1000,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut',
+    comb(this);
+    // Buzzby and the crew, circling a flower on the left; the menu stays on the right.
+    const cx = 370;
+    const cy = 470;
+    light(this, cx, cy, PALETTE.honey, 260, 0.45);
+    this.add.image(cx, cy, 'flower-rose').setScale(5);
+    const crew = CHARACTER_ORDER.map((id) => ({
+      id,
+      img: this.add.image(0, 0, beeKey(id, 0)).setScale(id === 'buzzby' ? 3.4 : 2.1),
+    }));
+    const place = (t: number) =>
+      crew.forEach((c, i) => {
+        const a = t / 2600 + (i / crew.length) * Math.PI * 2;
+        const r = 205;
+        c.img
+          .setPosition(cx + Math.cos(a) * r * 1.15, cy + Math.sin(a) * r * 0.72)
+          .setRotation(Math.atan2(Math.cos(a) * 0.72, -Math.sin(a) * 1.15) + Math.PI / 2)
+          .setTexture(beeKey(c.id, progress().reducedEffects ? 0 : Math.floor(t / 60 + i) % 2));
       });
-    // Always visible, not just a menu item further down: a one-click way back to the studio.
-    new Button(this, 104, 34, 150, 34, '-80 STUDIOS', () => (window.location.href = '../'));
-    addCenteredText(this, 120, 'QUEENLESS', { ...TEXT_STYLES.display, fontSize: '80px' });
-    addCenteredText(this, 196, 'One colony. No queen. Every bee matters.', {
-      ...TEXT_STYLES.hud,
-      color: PALETTE.textMoss,
-    });
+    place(0);
+    if (!progress().reducedEffects) this.events.on(Phaser.Scenes.Events.UPDATE, place);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () =>
+      this.events.off(Phaser.Scenes.Events.UPDATE, place),
+    );
+    new Button(this, 122, 42, 200, 52, '-80 STUDIOS', () => (window.location.href = '../'));
+    this.add
+      .text(cx, 140, 'QUEENLESS', { ...TEXT_STYLES.display, fontSize: '88px' })
+      .setOrigin(0.5)
+      .setStroke('#1a120a', 14);
+    this.add
+      .text(cx, 214, 'One colony. No queen. Every bee matters.', {
+        ...TEXT_STYLES.hud,
+        color: PALETTE.textMoss,
+      })
+      .setOrigin(0.5)
+      .setStroke('#1a120a', 6);
 
     const cleared = clearedCount();
     const next = LEVELS[Math.min(cleared, LEVELS.length - 1)] ?? LEVELS[0]!;
@@ -52,13 +73,19 @@ export class TitleScene extends Phaser.Scene {
             ? this.scene.start('Level', { levelId: next.id })
             : this.scene.start('Intro'),
       },
+      {
+        label: () => 'HOW TO PLAY',
+        action: () => {
+          requestTutorial('basics');
+          this.scene.start('Level', { levelId: 'level-1' });
+        },
+      },
       { label: () => 'LEVELS', action: () => this.scene.start('LevelSelect') },
       {
         label: () => {
           const best = progress().bestQueenless;
           return `QUEENLESS MODE${best.score ? `  (best ${best.score}, ${best.seconds}s)` : ''}`;
         },
-        help: 'Endless. No queen from the start, and it only gets harder from there.',
         action: () => this.scene.start('Level', { queenlessMode: true }),
       },
       { label: () => 'SETTINGS & ACCESSIBILITY', action: () => this.scene.start('Settings') },
@@ -67,38 +94,14 @@ export class TitleScene extends Phaser.Scene {
         action: () => this.scene.start('Intro', { replay: true }),
       },
       { label: () => 'DID YOU KNOW?', action: () => this.scene.start('Ending') },
-      // The "-80 STUDIOS" corner button above is now the one-click way back to the studio, so
-      // this list no longer repeats it as a "MORE GAMES" row — one fewer item also buys back
-      // the vertical room FULL SCREEN needs on shorter displays (see the gap math below).
       ...(this.sys.game.device.fullscreen.available
         ? [{ label: () => 'FULL SCREEN', action: () => toggleFullscreen(this) }]
         : []),
     ];
-    // Up to 7 rows (6 + FULL SCREEN) have to fit, with the focused item's help line below them,
-    // inside a fixed 720px-tall canvas. A constant 62px gap and 50px button height (fine for
-    // the 4-5 item menus elsewhere in this game) pushed the last couple of rows off the bottom
-    // edge entirely once this list grew to 7 — never rendered, never clickable. Shrink the
-    // button height a little, and the gap only as far as the item count actually requires,
-    // instead of guessing constants that only fit today's shortest list.
-    const menuTop = 290;
-    const btnHeight = menuItems.length >= 7 ? 44 : 50;
-    const gap = Math.max(
-      btnHeight,
-      Math.min(62, Math.floor((height - 100 - menuTop) / menuItems.length)),
-    );
-    const menu = new Menu(
-      this,
-      menuItems,
-      width / 2 + 120,
-      menuTop,
-      520,
-      gap,
-      undefined,
-      btnHeight,
-    );
-    // Stacked below the menu's own measured bottom (not a hardcoded height - 30) so it can
-    // never land on top of the last row or its help text, however many rows end up above it.
-    addCenteredText(this, menu.bottom + 20, 'A Minus 80 Studios game', TEXT_STYLES.hint);
+    // Seven or eight finger-sized rows down the right side.
+    const gap = Math.min(82, Math.floor((height - 90) / menuItems.length));
+    new Menu(this, menuItems, 940, (height - gap * (menuItems.length - 1)) / 2 - 10, 500, gap);
+    this.add.text(20, height - 34, 'A Minus 80 Studios game', TEXT_STYLES.hint);
     sound.playSong('title');
   }
 }

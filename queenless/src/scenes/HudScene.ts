@@ -1,17 +1,15 @@
 import Phaser from 'phaser';
 import { PALETTE } from '../config/gameConfig';
+import { WORLD } from '../render/meadow';
 import { colonyHealth, type Site, type Worker } from '../systems/colony';
 import { Button } from '../ui/Button';
+import { vignette } from '../ui/fx';
 import { TEXT_STYLES } from '../ui/text';
 import { touchInput, type LevelScene } from './LevelScene';
 
 // The minimap covers the same world bounds LevelScene's camera is bounded to
-// (`cam.setBounds(-200, -200, 1400, 1100)`) — the full playable area, most of which is off
-// the zoomed-in screen at any one time.
-const WORLD_X0 = -200;
-const WORLD_Y0 = -200;
-const WORLD_W = 1400;
-const WORLD_H = 1100;
+// — the full playable area, most of which is off the zoomed-in screen at any one time.
+const { x: WORLD_X0, y: WORLD_Y0, w: WORLD_W, h: WORLD_H } = WORLD;
 const MINIMAP_W = 150;
 const MINIMAP_H = 118;
 
@@ -24,17 +22,24 @@ function siteDotColor(site: Site): { color: number; alpha: number } {
   return { color: PALETTE.cream, alpha: 0.9 }; // storage
 }
 
-// Food, brood health, nest cleanliness, time, the Buzz Pulse button, a toast line for the
-// game's bigger moments, and a corner minimap. Drawn at screen resolution on top of the
-// zoomed level.
+const BARS = [
+  { icon: 'storage', color: PALETTE.honey, name: 'FOOD' },
+  { icon: 'brood-cell', color: PALETTE.rose, name: 'BROOD' },
+  { icon: 'debris', color: PALETTE.moss, name: 'NEST' },
+] as const;
+
+// Three bars with pictures, the clock, colony health, the Buzz Pulse button, a short banner or
+// toast, and a corner minimap. Drawn at screen resolution on top of the zoomed level.
 export class HudScene extends Phaser.Scene {
   private level!: LevelScene;
   private g!: Phaser.GameObjects.Graphics;
-  private statusText!: Phaser.GameObjects.Text;
+  private stickFx!: Phaser.GameObjects.Graphics;
+  private clock!: Phaser.GameObjects.Text;
+  private health!: Phaser.GameObjects.Text;
   private toastText!: Phaser.GameObjects.Text;
   private minimap!: Phaser.GameObjects.Graphics;
-  private pulseBtn: Button | null = null;
-  private stick: { id: number; x: number; y: number } | null = null;
+  private dusk!: Phaser.GameObjects.Rectangle;
+  private pulseBtn!: Button;
 
   constructor() {
     super('Hud');
@@ -43,197 +48,157 @@ export class HudScene extends Phaser.Scene {
   create(data: { level: LevelScene }): void {
     this.level = data.level;
     const { width, height } = this.scale;
+    vignette(this, 0x0c0f06, 0.6, 0);
+    this.dusk = this.add
+      .rectangle(0, 0, width, height, 0x2b1a4a, 1)
+      .setOrigin(0)
+      .setAlpha(0)
+      .setDepth(1);
     this.g = this.add.graphics().setDepth(40);
-    this.statusText = this.add
-      .text(width / 2, 16, '', { ...TEXT_STYLES.hud, fontSize: '18px', align: 'center' })
-      .setOrigin(0.5, 0)
-      .setDepth(41);
-    this.add.text(20, 50, 'FOOD', { ...TEXT_STYLES.hud, fontSize: '13px', color: PALETTE.textDim });
-    this.add.text(20, 82, 'BROOD', {
-      ...TEXT_STYLES.hud,
-      fontSize: '13px',
-      color: PALETTE.textDim,
+    this.stickFx = this.add.graphics().setDepth(40);
+    BARS.forEach((bar, i) => {
+      const y = 36 + i * 46;
+      const icon = this.add.image(40, y, bar.icon).setDepth(42);
+      icon.setScale(38 / icon.height);
+      this.add
+        .text(80, y, bar.name, { ...TEXT_STYLES.hud, fontSize: '16px', color: '#1a120a' })
+        .setOrigin(0, 0.5)
+        .setDepth(42);
     });
-    this.add.text(20, 114, 'NEST', {
-      ...TEXT_STYLES.hud,
-      fontSize: '13px',
-      color: PALETTE.textDim,
-    });
-    // A visible echo of what announce() already tells screen readers for the game's bigger
-    // moments (Buzz Pulse's result, a disturbance, the queen leaving) — those used to be
-    // screen-reader-only, so a sighted player had no on-screen confirmation any of it happened.
+    this.clock = this.add
+      .text(width / 2 - 62, 38, '', { ...TEXT_STYLES.hud, fontSize: '32px' })
+      .setOrigin(0.5)
+      .setDepth(42);
+    this.health = this.add
+      .text(width / 2 + 62, 38, '', { ...TEXT_STYLES.hud, fontSize: '32px' })
+      .setOrigin(0.5)
+      .setDepth(42);
     this.toastText = this.add
-      .text(width / 2, height - 150, '', {
-        ...TEXT_STYLES.body,
-        align: 'center',
-        wordWrap: { width: Math.min(620, width - 340) },
-      })
+      .text(width / 2, 120, '', { ...TEXT_STYLES.title, fontSize: '30px', align: 'center' })
       .setOrigin(0.5)
       .setDepth(45)
-      .setBackgroundColor('#1a120acc')
-      .setPadding(10, 6, 10, 6);
-
+      .setStroke('#1a120a', 8);
     this.minimap = this.add.graphics().setDepth(40);
-    this.add
-      .text(width - MINIMAP_W - 20, 36, 'MAP', {
-        ...TEXT_STYLES.hud,
-        fontSize: '12px',
-        color: PALETTE.textDim,
-      })
-      .setDepth(41);
 
-    if (this.sys.game.device.input.touch) this.buildTouch();
-    const pause = new Button(this, width - 50, height - 50, 70, 56, '❚❚', () => this.level.pause());
-    pause.bg.setDepth(60);
-    pause.label.setDepth(61);
-    this.showIntro();
-  }
-
-  /**
-   * The level's intro text, on screen and not only for screen readers. Non-blocking (play
-   * carries on underneath), for a fixed read time plus a grace period after which the first
-   * key press or tap dismisses it early. Drawn here, at screen resolution, rather than in the
-   * zoomed LevelScene.
-   */
-  private showIntro(): void {
-    const { title, lines, legend, firstLevel } = this.level.intro;
-    if (!title) return;
-    const panelX = 20;
-    const panelY = 150;
-    const panelW = 480;
-    const bg = this.add.graphics().setDepth(70);
-    const titleText = this.add
-      .text(panelX + 16, panelY + 12, title, { ...TEXT_STYLES.hud, fontSize: '19px' })
-      .setDepth(71);
-    const bodyText = this.add
-      .text(panelX + 16, titleText.y + titleText.height + 8, lines.join('\n\n'), {
-        ...TEXT_STYLES.small,
-        wordWrap: { width: panelW - 32 },
-        lineSpacing: 4,
-      })
-      .setDepth(71);
-    const items: Phaser.GameObjects.GameObject[] = [bg, titleText, bodyText];
-    let bottom = bodyText.y + bodyText.height;
-    if (legend.length) {
-      const legendText = this.add
-        .text(panelX + 16, bottom + 10, legend.join('\n'), {
-          ...TEXT_STYLES.small,
-          fontSize: '14px',
-          color: PALETTE.textMoss,
-          lineSpacing: 4,
-        })
-        .setDepth(71);
-      items.push(legendText);
-      bottom = legendText.y + legendText.height;
-    }
-    const skipHint = this.add
-      .text(panelX + 16, bottom + 10, 'Press any key or tap to close', {
-        ...TEXT_STYLES.small,
-        fontSize: '12px',
-        color: PALETTE.textDim,
-      })
-      .setDepth(71);
-    items.push(skipHint);
-    bottom = skipHint.y + skipHint.height;
-    const panelH = bottom + 14 - panelY;
-    bg.fillStyle(0x1a120a, 0.82).fillRoundedRect(panelX, panelY, panelW, panelH, 10);
-    bg.lineStyle(2, PALETTE.honey, 0.7).strokeRoundedRect(panelX, panelY, panelW, panelH, 10);
-
-    const shownAt = this.time.now;
-    const SKIP_GRACE_MS = 1200;
-    let dismissed = false;
-    const kb = this.input.keyboard;
-    const dismiss = () => {
-      if (dismissed) return;
-      dismissed = true;
-      kb?.off('keydown', onSkip);
-      this.input.off('pointerdown', onSkip);
-      this.tweens.add({
-        targets: items,
-        alpha: 0,
-        duration: 350,
-        onComplete: () => items.forEach((o) => o.destroy()),
-      });
-    };
-    const onSkip = () => {
-      if (this.time.now - shownAt > SKIP_GRACE_MS) dismiss();
-    };
-    kb?.on('keydown', onSkip);
-    this.input.on('pointerdown', onSkip);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      kb?.off('keydown', onSkip);
-      this.input.off('pointerdown', onSkip);
-    });
-    this.time.delayedCall(firstLevel ? 14000 : 7500, dismiss);
-  }
-
-  private buildTouch(): void {
-    const { width, height } = this.scale;
-    this.input.addPointer(3);
-    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (p.x < width * 0.5 && !this.stick) this.stick = { id: p.id, x: p.x, y: p.y };
-    });
-    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (!this.stick || p.id !== this.stick.id) return;
-      const dx = p.x - this.stick.x;
-      const dy = p.y - this.stick.y;
-      const d = Math.hypot(dx, dy);
-      touchInput.dx = d > 8 ? dx / Math.max(50, d) : 0;
-      touchInput.dy = d > 8 ? dy / Math.max(50, d) : 0;
-    });
-    const end = (p: Phaser.Input.Pointer) => {
-      if (this.stick && p.id === this.stick.id) {
-        this.stick = null;
-        touchInput.dx = 0;
-        touchInput.dy = 0;
-      }
-    };
-    this.input.on('pointerup', end);
-    this.input.on('pointerupoutside', end);
     this.pulseBtn = new Button(
       this,
-      width - 150,
-      height - 150,
-      180,
+      width - 130,
+      height - 160,
+      200,
       110,
       'PULSE',
       () => (touchInput.pulse = true),
       PALETTE.earthLight,
     );
+    this.pulseBtn.setVisible(this.level.pulseEnabled);
+    const pause = new Button(this, width - 66, height - 52, 92, 72, '❚❚', () => this.level.pause());
+    pause.bg.setDepth(60);
+    pause.label.setDepth(61);
+    if (!this.level.teaching) this.showBanner();
+    const show = () => this.showBanner();
+    this.level.events.on('banner', show);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.level.events.off('banner', show));
+  }
+
+  /** The level's name and one line. Play carries on underneath; it fades by itself. */
+  private showBanner(): void {
+    const { width, height } = this.scale;
+    const { title, line } = this.level.banner;
+    const items = [
+      this.add
+        .text(width / 2, height * 0.26, title, { ...TEXT_STYLES.display, fontSize: '54px' })
+        .setOrigin(0.5)
+        .setStroke('#1a120a', 10)
+        .setDepth(44),
+      this.add
+        .text(width / 2, height * 0.26 + 52, line, { ...TEXT_STYLES.hud, fontSize: '24px' })
+        .setOrigin(0.5)
+        .setStroke('#1a120a', 7)
+        .setDepth(44),
+    ];
+    this.tweens.add({
+      targets: items,
+      alpha: 0,
+      delay: 2400,
+      duration: 500,
+      onComplete: () => items.forEach((o) => o.destroy()),
+    });
   }
 
   override update(): void {
     const c = this.level.colony;
+    const { width } = this.scale;
     const g = this.g;
     g.clear();
-    const bars: [number, number, number][] = [
-      [50, Math.min(100, c.foodReserves) / 100, PALETTE.honey],
-      [82, c.broodHealth / 100, PALETTE.rose],
-      [114, c.nestCleanliness / 100, PALETTE.moss],
-    ];
-    for (const [y, frac, color] of bars) {
-      g.fillStyle(0x1a120a, 1).fillRect(90, y, 220, 18);
-      g.fillStyle(color, 1).fillRect(90, y, 220 * Phaser.Math.Clamp(frac, 0, 1), 18);
-      g.lineStyle(2, PALETTE.honey, 0.6).strokeRect(90, y, 220, 18);
-    }
+    g.fillStyle(PALETTE.ink, 0.72).fillRoundedRect(12, 8, 300, 148, 18);
+    g.fillStyle(PALETTE.ink, 0.72).fillRoundedRect(width / 2 - 130, 10, 260, 56, 18);
+    const values = [Math.min(100, c.foodReserves), c.broodHealth, c.nestCleanliness];
+    values.forEach((v, i) => {
+      const y = 22 + i * 46;
+      const frac = Phaser.Math.Clamp(v / 100, 0, 1);
+      g.fillStyle(0x4a3622, 1).fillRoundedRect(70, y, 228, 28, 10);
+      if (frac > 0.04) {
+        const w = Math.max(20, 228 * frac);
+        g.fillStyle(BARS[i]!.color, 1).fillRoundedRect(70, y, w, 28, 10);
+        g.fillStyle(0xffffff, 0.28).fillRoundedRect(74, y + 4, w - 8, 7, 4);
+      }
+      // A low bar is outlined as well as short.
+      const low = frac < 0.3;
+      g.lineStyle(low ? 4 : 2, low ? 0xff8a5c : PALETTE.honeyLight, low ? 1 : 0.5);
+      g.strokeRoundedRect(70, y, 228, 28, 10);
+    });
     const level = this.level.level;
-    const timeLeft = level ? Math.max(0, level.colony.durationSeconds - c.time) : null;
-    this.statusText.setText(
-      level
-        ? `${level.name.toUpperCase()}   ·   ${Math.ceil(timeLeft ?? 0)}s   ·   health ${Math.round(colonyHealth(c))}`
-        : `QUEENLESS MODE   ·   survived ${Math.floor(c.time)}s   ·   health ${Math.round(colonyHealth(c))}`,
-    );
-    if (this.pulseBtn) {
-      this.pulseBtn.setVisible(this.level.pulseEnabled);
+    const left = level ? Math.max(0, level.colony.durationSeconds - c.time) : c.time;
+    this.clock.setText(this.level.teaching ? '∞' : `${Math.ceil(left)}s`);
+    this.health.setText(`♥ ${Math.round(colonyHealth(c))}`);
+    const goal = c.queenPresent ? 0 : 0.2;
+    this.dusk.setAlpha(this.dusk.alpha + (goal - this.dusk.alpha) * 0.03);
+
+    if (this.level.pulseEnabled) {
       const ready = this.level.pulseCooldown <= 0;
-      this.pulseBtn.setText(ready ? 'PULSE' : `${Math.ceil(this.level.pulseCooldown)}s`);
+      this.pulseBtn.setText(ready ? 'PULSE' : `${Math.ceil(this.level.pulseCooldown)}`);
       this.pulseBtn.setEnabled(ready);
     }
 
-    const showToast = this.level.toastUntil > this.time.now;
+    const st = this.stickFx.clear();
+    const stick = touchInput.stick;
+    if (stick && this.sys.game.device.input.touch) {
+      st.fillStyle(PALETTE.cream, 0.12).fillCircle(stick.x, stick.y, 66);
+      st.lineStyle(3, PALETTE.cream, 0.45).strokeCircle(stick.x, stick.y, 66);
+      st.fillStyle(PALETTE.honey, 0.75);
+      st.fillCircle(stick.x + touchInput.dx * 44, stick.y + touchInput.dy * 44, 28);
+    }
+
+    this.drawWayHome();
+
+    const showToast = this.level.toastUntil > this.level.time.now;
     this.toastText.setText(showToast ? this.level.toastText : '').setVisible(showToast);
 
     this.drawMinimap(c.sites, c.workers);
+  }
+
+  /** While carrying nectar with the honeypot off screen, an arrow at the edge points home. */
+  private drawWayHome(): void {
+    const c = this.level.colony;
+    const home = c.sites.find((s) => s.kind === 'storage');
+    const me = c.workers.find((w) => w.isPlayer);
+    const view = this.level.cameras.main.worldView;
+    if (!home || !me?.carrying || view.contains(home.pos.x, home.pos.y)) return;
+    const { width, height } = this.scale;
+    const a = Math.atan2(home.pos.y - view.centerY, home.pos.x - view.centerX);
+    const reach = Math.min(
+      (width / 2 - 70) / Math.max(0.01, Math.abs(Math.cos(a))),
+      (height / 2 - 90) / Math.max(0.01, Math.abs(Math.sin(a))),
+    );
+    const at = (r: number, off = 0) => ({
+      x: width / 2 + Math.cos(a) * r - Math.sin(a) * off,
+      y: height / 2 + Math.sin(a) * r + Math.cos(a) * off,
+    });
+    const tip = at(reach);
+    const l = at(reach - 40, 24);
+    const r = at(reach - 40, -24);
+    this.stickFx.fillStyle(PALETTE.honey, 1).fillTriangle(tip.x, tip.y, l.x, l.y, r.x, r.y);
+    this.stickFx.lineStyle(4, PALETTE.ink, 1).strokeTriangle(tip.x, tip.y, l.x, l.y, r.x, r.y);
   }
 
   // A small always-on-screen view of the whole nest, not just the slice the zoomed camera can
@@ -243,7 +208,7 @@ export class HudScene extends Phaser.Scene {
   private drawMinimap(sites: Site[], workers: Worker[]): void {
     const { width } = this.scale;
     const x0 = width - MINIMAP_W - 20;
-    const y0 = 50;
+    const y0 = 20;
     const toMap = (p: { x: number; y: number }) => ({
       x: x0 + ((p.x - WORLD_X0) / WORLD_W) * MINIMAP_W,
       y: y0 + ((p.y - WORLD_Y0) / WORLD_H) * MINIMAP_H,
@@ -251,7 +216,7 @@ export class HudScene extends Phaser.Scene {
 
     const m = this.minimap;
     m.clear();
-    m.fillStyle(0x1a120a, 0.75).fillRect(x0, y0, MINIMAP_W, MINIMAP_H);
+    m.fillStyle(0x1a120a, 0.75).fillRoundedRect(x0, y0, MINIMAP_W, MINIMAP_H, 10);
 
     for (const site of sites) {
       if (site.kind === 'rest') continue;
@@ -280,6 +245,6 @@ export class HudScene extends Phaser.Scene {
     const br = toMap({ x: view.right, y: view.bottom });
     m.lineStyle(1, PALETTE.cream, 0.35).strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
 
-    m.lineStyle(2, PALETTE.honey, 0.6).strokeRect(x0, y0, MINIMAP_W, MINIMAP_H);
+    m.lineStyle(2, PALETTE.honey, 0.6).strokeRoundedRect(x0, y0, MINIMAP_W, MINIMAP_H, 10);
   }
 }

@@ -2,11 +2,14 @@ import Phaser from 'phaser';
 import { sound } from '../audio/Sound';
 import { PALETTE } from '../config/gameConfig';
 import { progress, saveProgress } from '../config/progress';
-import { DID_YOU_KNOW, randomQuickFact } from '../content/science';
+import { randomQuickFact } from '../content/science';
 import { getLevel, LEVELS } from '../levels';
 import { averageHealth, type ColonyState } from '../systems/colony';
+import { comb } from '../render/meadow';
 import { announce } from '../ui/announce';
+import { burst } from '../ui/fx';
 import { Menu } from '../ui/Menu';
+import { firstIdea } from '../ui/shorten';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 
 function starsFor(avgHealth: number, thresholds: [number, number, number]): number {
@@ -24,6 +27,7 @@ export class ResultsScene extends Phaser.Scene {
 
   create(data: { levelId?: string; queenlessMode?: boolean; colony: ColonyState }): void {
     this.cameras.main.setBackgroundColor(PALETTE.night);
+    comb(this);
     sound.stopSong();
     sound.playSong('title');
 
@@ -39,10 +43,11 @@ export class ResultsScene extends Phaser.Scene {
   // below IT in turn, so neither can land on the other regardless of how long either gets.
   private factText(statsBottom: number, width: number, fact: string): Phaser.GameObjects.Text {
     return this.add
-      .text(width / 2, statsBottom + 26, `${DID_YOU_KNOW} ${fact}`, {
-        ...TEXT_STYLES.small,
-        color: PALETTE.textDim,
-        wordWrap: { width: width - 160 },
+      .text(width / 2, statsBottom + 26, firstIdea(fact), {
+        ...TEXT_STYLES.body,
+        stroke: '#1a120a',
+        strokeThickness: 6,
+        wordWrap: { width: 860 },
         align: 'center',
       })
       .setOrigin(0.5, 0);
@@ -65,17 +70,17 @@ export class ResultsScene extends Phaser.Scene {
     if (isBest)
       addCenteredText(this, 170, 'NEW BEST', { ...TEXT_STYLES.hud, color: PALETTE.textGold });
     const lines = [
-      `Survived            ${seconds}s`,
-      `Average health      ${avg}`,
-      `Score               ${scoreVal}`,
-      `Best so far         ${Math.max(scoreVal, old.score)}`,
+      `${seconds}s   ♥ ${avg}`,
+      `Score ${scoreVal}   Best ${Math.max(scoreVal, old.score)}`,
     ];
-    const linesText = this.add.text(width / 2 - 230, 220, lines.join('\n'), {
-      ...TEXT_STYLES.small,
-      fontSize: '22px',
-      lineSpacing: 8,
-      fontFamily: 'monospace',
-    });
+    const linesText = this.add
+      .text(width / 2, 220, lines.join('\n'), {
+        ...TEXT_STYLES.title,
+        fontSize: '34px',
+        align: 'center',
+        lineSpacing: 8,
+      })
+      .setOrigin(0.5, 0);
     const fact1 = this.factText(linesText.getBounds().bottom, width, fact);
     announce(
       `The colony collapsed after ${seconds} seconds. Score ${scoreVal}. Press R to try again.`,
@@ -92,7 +97,7 @@ export class ResultsScene extends Phaser.Scene {
         { label: () => 'TITLE', action: () => this.scene.start('Title') },
       ],
       width / 2,
-      fact1.getBounds().bottom + 36,
+      fact1.getBounds().bottom + 56,
       440,
       70,
       () => this.scene.start('Title'),
@@ -114,7 +119,7 @@ export class ResultsScene extends Phaser.Scene {
         },
       });
 
-    addCenteredText(this, 90, stars > 0 ? 'THE COLONY HELD TOGETHER' : 'THE COLONY STRUGGLED', {
+    addCenteredText(this, 90, stars > 0 ? 'THE COLONY HELD!' : 'THE COLONY STRUGGLED', {
       ...TEXT_STYLES.title,
       fontSize: '42px',
       color: stars > 0 ? PALETTE.textGold : PALETTE.textRed,
@@ -124,13 +129,20 @@ export class ResultsScene extends Phaser.Scene {
       fontSize: '56px',
       color: PALETTE.textGold,
     });
-    const lines = [`Average health      ${avg}`, `Score               ${avg}`];
-    const linesText = this.add.text(width / 2 - 200, 230, lines.join('\n'), {
-      ...TEXT_STYLES.small,
-      fontSize: '22px',
-      lineSpacing: 8,
-      fontFamily: 'monospace',
-    });
+    if (stars > 0)
+      burst(this, width / 2, 160, [PALETTE.honey, PALETTE.honeyLight, PALETTE.rose], 80, {
+        speed: 460,
+        life: 1200,
+      });
+    const lines = [`♥ ${avg}`];
+    const linesText = this.add
+      .text(width / 2, 230, lines.join('\n'), {
+        ...TEXT_STYLES.title,
+        fontSize: '34px',
+        align: 'center',
+        lineSpacing: 8,
+      })
+      .setOrigin(0.5, 0);
     const fact1 = this.factText(linesText.getBounds().bottom, width, fact);
     announce(
       `${stars > 0 ? `Level cleared, ${stars} stars.` : 'The colony struggled.'} Press R to try again.`,
@@ -160,7 +172,7 @@ export class ResultsScene extends Phaser.Scene {
         { label: () => 'TITLE', action: () => this.scene.start('Title') },
       ],
       width / 2,
-      fact1.getBounds().bottom + 30,
+      fact1.getBounds().bottom + 52,
       460,
       66,
       () => this.scene.start('Title'),

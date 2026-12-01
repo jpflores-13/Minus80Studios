@@ -4,6 +4,7 @@ import { PALETTE } from '../config/gameConfig';
 import { progress, saveProgress } from '../config/progress';
 import { OPENING_LINES } from '../content/science';
 import { prefersReducedMotion } from '../utils/accessibility';
+import { comb } from '../render/meadow';
 import { announce } from '../ui/announce';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 
@@ -18,10 +19,8 @@ export class IntroScene extends Phaser.Scene {
     if (progress().seenIntro && !data.replay) return void this.scene.start('Title');
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.night).fadeIn(300);
-    const bee = this.add
-      .image(width / 2, height * 0.3, 'bee-0')
-      .setScale(6)
-      .setTint(0xe8b84b);
+    comb(this);
+    const bee = this.add.image(width / 2, height * 0.3, 'bee-buzzby-0').setScale(6);
     if (!prefersReducedMotion())
       this.tweens.add({
         targets: bee,
@@ -52,7 +51,7 @@ export class IntroScene extends Phaser.Scene {
     this.time.delayedCall(900 + OPENING_LINES.length * 1300 + 900, done);
     this.input.once('pointerup', done);
     this.input.keyboard?.once('keydown', done);
-    addCenteredText(this, height - 36, 'Tap or press any key to skip', TEXT_STYLES.hint);
+    addCenteredText(this, height - 50, 'SKIP ▸▸', TEXT_STYLES.title);
     sound.playSong('title');
   }
 }

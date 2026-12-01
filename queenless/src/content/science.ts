@@ -10,6 +10,8 @@ export interface Reference {
 
 export interface EndingPage {
   title: string;
+  /** The one idea shown before LEARN MORE. */
+  lead?: string;
   body: string[];
   research?: Reference[];
 }
@@ -43,6 +45,7 @@ export const SCIENTIST_PLACEHOLDER =
 export const ENDING_PAGES: EndingPage[] = [
   {
     title: 'A Real Colony, Reorganizing',
+    lead: 'In bumble bee colonies, a few workers do most of the foraging.',
     body: [
       'Bumble bee workers already differ from each other in how often they forage, care for brood, or stay in the nest, well before anything goes wrong. In a 2018 study of bumble bee colonies, researchers found that a relatively small number of workers do most of the foraging, and that where a worker spends its time in the nest predicts how the colony responds when a disturbance hits.',
       'In QUEENLESS, that’s Buzz Pulse: it never assigns a job. It just asks a worker to pay closer attention to what’s actually needed nearby, the same way a real disturbance makes some workers step into new roles faster than others.',
@@ -57,6 +60,7 @@ export const ENDING_PAGES: EndingPage[] = [
   },
   {
     title: 'What Happens When the Queen Is Gone',
+    lead: 'After losing their queen, some workers became unusually central.',
     body: [
       'A 2026 study tracked whole bumble bee colonies after their queen was removed, using automated tracking to quantify more than 80 million individual social interactions. Queenless colonies showed increased behavioral variation among workers, including a subset who became unusually central to the colony’s social network, with elevated movement and reproductive activity that simply wasn’t there while the queen was present.',
       'The colony’s social network itself changed shape: queenright colonies looked more centralized, queenless ones more decentralized, work and influence spreading out rather than concentrating.',
@@ -72,6 +76,7 @@ export const ENDING_PAGES: EndingPage[] = [
   },
   {
     title: 'Not Necessarily a Happy Ending',
+    lead: 'Queen loss can set workers competing to reproduce.',
     body: [
       'Queen loss is not simply good news for a colony. It can trigger reproductive competition among workers, since without a queen, some workers may begin investing in their own reproduction rather than the colony’s. The game’s reproductive-competition meetings are a simplified stand-in for that real trade-off, not a claim that queen loss is harmless or beneficial.',
       'A real colony that loses its queen is also, long-term, a colony that can no longer be replaced by new offspring from her. QUEENLESS only ever asks you to hold things together for a little while; it never claims a queenless colony is thriving.',
@@ -79,6 +84,7 @@ export const ENDING_PAGES: EndingPage[] = [
   },
   {
     title: 'What We Simplified',
+    lead: 'Buzz Pulse is fictional. So are the numbers.',
     body: [
       'Buzz Pulse is fictional: nothing in a real bumble bee colony works like a player-controlled attention boost. It’s a gameplay abstraction of local information transfer among nestmates, not a literal ability any bee has.',
       'Every worker’s attributes, the exact numbers behind foraging, brood care, nest maintenance, energy, and reproductive activation, are gameplay balancing values, not measurements from the cited studies.',
@@ -95,6 +101,7 @@ export const ENDING_PAGES: EndingPage[] = [
   },
   {
     title: 'Explore the Research',
+    lead: 'Two studies inspired this game.',
     body: [
       'Nature Communications (2018). doi:10.1038/s41467-018-03561-w',
       'Communications Biology (2026). doi:10.1038/s42003-026-10795-8',

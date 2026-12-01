@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { sound } from '../audio/Sound';
 import { PALETTE } from '../config/gameConfig';
 import { progress, saveProgress } from '../config/progress';
+import { comb } from '../render/meadow';
 import { Menu } from '../ui/Menu';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 
@@ -15,6 +16,7 @@ export class SettingsScene extends Phaser.Scene {
   create(): void {
     const { width } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.night);
+    comb(this);
     addCenteredText(this, 60, 'SETTINGS', TEXT_STYLES.title);
     new Menu(
       this,
@@ -51,15 +53,15 @@ export class SettingsScene extends Phaser.Scene {
         },
         {
           label: () => 'CONTROLS',
-          help: 'Move: WASD or arrows, or drag. Buzz Pulse: Space or E (again to repeat once it has recharged). Pause: Esc or P. Restart: R. Gamepad: stick to move, A or B for Buzz Pulse. Phone: drag to move, the pulse button on screen.',
+          help: 'Move: WASD, arrows or drag. Pulse: Space, E or PULSE. Pause: Esc or P. Restart: R. Gamepad: stick, A or B.',
           action: () => undefined,
         },
         { label: () => 'BACK', action: () => this.scene.start('Title') },
       ],
       width / 2,
-      150,
+      140,
       580,
-      70,
+      72,
       () => this.scene.start('Title'),
     );
   }
