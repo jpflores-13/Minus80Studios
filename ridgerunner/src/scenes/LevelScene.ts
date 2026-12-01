@@ -3,7 +3,7 @@ import { music } from '../audio/Sound';
 import { PALETTE, ZOOM } from '../config/gameConfig';
 import { progress } from '../config/progress';
 import { getLevel } from '../levels';
-import { MOSS_ORIGIN_X, WALK_FRAMES } from '../render/art';
+import { MOSS_ORIGIN_X, RAISE_FRAMES, WALK_FRAMES } from '../render/art';
 import { halo } from '../render/backdrop';
 import { paintValley } from '../render/valley';
 import { generateLevel } from '../systems/procedural';
@@ -14,6 +14,7 @@ import {
   denPhase,
   PREDATORS,
   stepGame,
+  TUNING,
   type GameEvent,
   type GameState,
   type Input,
@@ -329,12 +330,12 @@ export class LevelScene extends Phaser.Scene {
           ? s.moss.heading
           : Phaser.Math.Angle.RotateTo(this.moss.rotation, s.moss.heading, 0.2),
       )
-      .setTexture(`moss-${s.moss.moving && !reduced ? Math.floor(time / 110) % WALK_FRAMES : 0}`);
-    this.drawTail(time, reduced);
+      .setTexture(this.mossTexture(time, reduced));
 
     this.haloFx.clear();
     if (!reduced)
       halo(this.haloFx, s.moss.x, s.moss.y, 46 + Math.sin(time / 260) * 4, PALETTE.gold);
+    this.drawTail(time, reduced);
 
     // wet footprints: ripples while swimming
     const onWater =
@@ -417,23 +418,33 @@ export class LevelScene extends Phaser.Scene {
       }
   }
 
-  /** The tail-raise pose: a raised, curling tail over Moss plus a ring, so it reads without
-   * relying on colour. */
+  /** A ring while the tail is raised, so the pose reads without relying on colour. */
   private drawTail(time: number, reduced: boolean): void {
     const s = this.state;
     const g = this.tailFx.clear();
     if (!defending(s)) return;
-    const back = s.moss.heading + Math.PI;
-    const bx = s.moss.x + Math.cos(back) * 8;
-    const by = s.moss.y + Math.sin(back) * 8;
-    const wave = reduced ? 0 : Math.sin(time / 45) * 3;
-    g.lineStyle(4, 0x8a5a2a, 1);
-    g.beginPath();
-    g.moveTo(bx, by);
-    g.lineTo(bx + Math.cos(back) * 6 + wave, by - 10);
-    g.lineTo(bx + Math.cos(back) * 2 - wave, by - 18);
-    g.strokePath();
-    g.lineStyle(2, PALETTE.gold, 0.9).strokeCircle(s.moss.x, s.moss.y, 16);
+    // the lifted tail's shadow, on the ground behind
+    const back = this.moss.rotation + Math.PI;
+    this.haloFx
+      .fillStyle(0x000000, 0.28)
+      .fillEllipse(s.moss.x + Math.cos(back) * 24 + 5, s.moss.y + Math.sin(back) * 24 + 9, 24, 12);
+    const r = 34 + (reduced ? 0 : Math.sin(time / 70) * 2);
+    g.lineStyle(2.5, PALETTE.gold, 0.9).strokeCircle(s.moss.x, s.moss.y, r);
+  }
+
+  /** The walk cycle follows the distance covered, so feet and tail never slide; at rest the tail
+   * settles into a slow sway. */
+  private mossTexture(time: number, reduced: boolean): string {
+    const s = this.state;
+    if (defending(s)) {
+      const t = 1 - s.defence.timer / TUNING.defendSeconds;
+      const i = reduced ? Math.floor(RAISE_FRAMES / 3) : Math.floor(t * RAISE_FRAMES);
+      return `moss-raise-${Math.min(RAISE_FRAMES - 1, i)}`;
+    }
+    if (reduced) return 'moss-0';
+    const walked = s.distanceStream + s.distanceOverland;
+    const i = Math.floor((s.moss.moving ? walked / 4 : walked / 4 + time / 260) % WALK_FRAMES);
+    return `moss-${i}`;
   }
 
   /** Each den: its reach is always faintly outlined (like the length of a chain), it shows a

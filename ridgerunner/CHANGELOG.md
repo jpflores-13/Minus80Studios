@@ -20,6 +20,11 @@ All notable changes to this project. Format loosely follows [Keep a Changelog](h
 - An original tune (D dorian, 6/8), synthesized in code (`src/audio/`), with music on/off and volume in
   Settings and music on/off in the pause menu.
 
+### Fixed (2026-12-01)
+
+- The tail raise no longer draws a second, zigzag tail: Moss's own tail hooks up and waves. The walk
+  cycle has 16 frames instead of 4 and follows the distance walked.
+
 ### Fixed (2026-11-30)
 
 - The game ran faster on screens above 60 Hz.

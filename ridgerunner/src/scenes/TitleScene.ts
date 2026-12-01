@@ -90,6 +90,6 @@ export class TitleScene extends Phaser.Scene {
 
   override update(time: number): void {
     if (!progress().reducedEffects)
-      this.moss.setTexture(`moss-${Math.floor(time / 180) % WALK_FRAMES}`);
+      this.moss.setTexture(`moss-${Math.floor(time / 70) % WALK_FRAMES}`);
   }
 }
