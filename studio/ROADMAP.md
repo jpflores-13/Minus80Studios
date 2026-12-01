@@ -29,6 +29,8 @@
       art, phone and touch fixes. The standard is `PLAYER_EXPERIENCE.md`.
 - [ ] Test on real phones, and with real screen readers (so far only emulated)
 - [x] RIDGERUNNER.: an original tune (2026-12-01)
+- [x] Website cards: real captures from each game, with moving previews (2026-12-01). Retake them in
+      `site/cards/` when a game's look changes.
 - [ ] RIDGERUNNER.: sound effects
 
 - [ ] STARSTRUCK.: WORMAGEDDON endless mode, an achievements system, a character-select screen (the six

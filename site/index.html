@@ -43,116 +43,158 @@
       }
       .games {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(280px, 380px));
-        gap: 1.5rem;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 400px));
+        gap: 1.9rem;
         justify-content: center;
         width: 100%;
-        max-width: 1240px;
-        margin: 2.5rem 0 1.5rem;
+        max-width: 1280px;
+        margin: 2.5rem 0 2.5rem;
       }
       a.game {
+        position: relative;
         display: block;
-        border: 2px solid #5fd3c6;
-        border-radius: 14px;
+        aspect-ratio: 4 / 5;
+        border-radius: 24px;
         overflow: hidden;
-        color: inherit;
+        color: #fff;
         text-decoration: none;
-        background: #0a2a3f;
+        background: var(--base);
+        box-shadow:
+          inset 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent),
+          0 14px 34px #0009;
         transition:
-          transform 0.15s ease,
-          box-shadow 0.15s ease;
+          transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+          box-shadow 0.28s ease;
+      }
+      .art {
+        position: absolute;
+        inset: 0 0 auto;
+        aspect-ratio: 1;
+        overflow: hidden;
+      }
+      .art img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      /* the picture melts into the card's own colour, so the words sit on it */
+      a.game::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        background: linear-gradient(
+          to bottom,
+          #0003 0%,
+          transparent 22%,
+          transparent 48%,
+          color-mix(in srgb, var(--base) 72%, transparent) 66%,
+          var(--base) 79%
+        );
+      }
+      /* a rim of light in the game's colour */
+      a.game::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        border-radius: inherit;
+        border: 2px solid color-mix(in srgb, var(--accent) 50%, transparent);
+        pointer-events: none;
+        transition: border-color 0.25s ease;
+      }
+      .genre {
+        position: absolute;
+        z-index: 2;
+        top: 1rem;
+        left: 1rem;
+        padding: 0.32rem 0.8rem;
+        border-radius: 999px;
+        background: #050c14c9;
+        color: var(--accent);
+        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+      }
+      .info {
+        position: absolute;
+        z-index: 2;
+        inset: auto 0 0;
+        display: flex;
+        flex-direction: column;
+        padding: 0 1.4rem 1.35rem;
+      }
+      .name {
+        font-family: var(--font);
+        font-size: clamp(1.75rem, 2.6vw, 2.25rem);
+        font-weight: 800;
+        line-height: 1.02;
+        color: var(--accent);
+        text-shadow:
+          0 2px 0 #0008,
+          0 4px 18px #000c;
+      }
+      .hook {
+        margin-top: 0.5rem;
+        font-size: 1.06rem;
+        line-height: 1.35;
+        text-shadow: 0 1px 8px #000b;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 0.8rem;
+      }
+      .play {
+        padding: 0.65rem 1.5rem;
+        border-radius: 999px;
+        background: var(--accent);
+        color: #0a1218;
+        font-weight: 800;
+        transition: padding 0.25s ease;
+      }
+      .note {
+        color: #ffffffc4;
+        font-size: 0.85rem;
       }
       a.game:hover,
       a.game:focus-visible {
-        transform: translateY(-4px);
-        box-shadow: 0 10px 30px #0008;
+        transform: translateY(-8px);
+        box-shadow:
+          0 22px 48px #000b,
+          0 0 46px color-mix(in srgb, var(--accent) 38%, transparent);
+      }
+      a.game:hover::after,
+      a.game:focus-visible::after {
+        border-color: var(--accent);
+      }
+      a.game:hover .art img,
+      a.game:focus-visible .art img {
+        transform: scale(1.05);
+      }
+      a.game:hover .play,
+      a.game:focus-visible .play {
+        padding-inline: 1.85rem;
       }
       a.game:focus-visible {
         outline: 4px solid #ffd36b;
-        outline-offset: 4px;
+        outline-offset: 5px;
       }
       @media (prefers-reduced-motion: reduce) {
-        a.game {
+        a.game,
+        .art img,
+        .play {
           transition: none;
         }
         a.game:hover,
-        a.game:focus-visible {
+        a.game:focus-visible,
+        a.game:hover .art img,
+        a.game:focus-visible .art img {
           transform: none;
         }
-      }
-      a.game.green {
-        border-color: #86b062;
-        background: #1d3b2c;
-      }
-      a.game.violet {
-        border-color: #f2b632;
-        background: #161235;
-      }
-      a.game.violet .play {
-        background: #f2b632;
-        color: #0d0a1f;
-      }
-      a.game.amber {
-        border-color: #ebc478;
-        background: #171c22;
-      }
-      a.game.amber .play {
-        background: #ebc478;
-        color: #171c22;
-      }
-      a.game.mint {
-        border-color: #65e3bd;
-        background: #14232b;
-      }
-      a.game.mud {
-        border-color: #70dab8;
-        background: #28231f;
-      }
-      a.game.mud .play {
-        background: #70dab8;
-        color: #28231f;
-      }
-      a.game.mint .play {
-        background: #65e3bd;
-        color: #14232b;
-      }
-      a.game svg {
-        display: block;
-        width: 100%;
-        height: auto;
-        image-rendering: pixelated;
-      }
-      .info {
-        padding: 1rem 1.2rem 1.3rem;
-      }
-      .info h2 {
-        margin: 0 0 0.3rem;
-        font-family: Georgia, serif;
-        font-size: 1.6rem;
-      }
-      .info p {
-        margin: 0.2rem 0;
-        color: #c9dde0;
-        font-size: 0.95rem;
-        line-height: 1.4;
-      }
-      .info .how {
-        color: #9fc0c8;
-        font-size: 0.85rem;
-        margin-top: 0.6rem;
-      }
-      .play {
-        display: inline-block;
-        margin-top: 0.8rem;
-        padding: 0.45rem 1rem;
-        border-radius: 999px;
-        background: #5fd3c6;
-        color: #06192b;
-        font-weight: 700;
-      }
-      a.game.green .play {
-        background: #f4ead2;
-        color: #2d2a26;
       }
       .sr-only {
         position: absolute;
@@ -184,457 +226,224 @@
         href="./snail-assassin/"
         aria-labelledby="snail-title"
         aria-describedby="snail-desc snail-how"
+        style="
+          --accent: #5fd3c6;
+          --base: #0b2634;
+          --font: Georgia, &quot;Times New Roman&quot;, serif;
+        "
       >
-        <!-- Reef scene: a cone snail stalking fish while an octopus patrols -->
-        <svg
-          viewBox="0 0 160 90"
-          shape-rendering="crispEdges"
-          role="img"
-          aria-label="Pixel art: a cone snail on a sandy reef, a venom cloud over a small school of fish, and an octopus on patrol"
-        >
-          <rect width="160" height="90" fill="#cdb58a" />
-          <g fill="#b39a70">
-            <rect x="0" y="14" width="40" height="1" />
-            <rect x="55" y="22" width="30" height="1" />
-            <rect x="100" y="10" width="45" height="1" />
-            <rect x="10" y="40" width="35" height="1" />
-            <rect x="70" y="48" width="40" height="1" />
-            <rect x="120" y="36" width="30" height="1" />
-            <rect x="5" y="70" width="30" height="1" />
-            <rect x="60" y="78" width="45" height="1" />
-            <rect x="115" y="66" width="35" height="1" />
-          </g>
-          <g fill="#4f8a4a">
-            <rect x="18" y="52" width="1" height="4" />
-            <rect x="21" y="50" width="1" height="5" />
-            <rect x="24" y="53" width="1" height="3" />
-            <rect x="27" y="51" width="1" height="5" />
-            <rect x="30" y="53" width="1" height="4" />
-          </g>
-          <g fill="#79b06a">
-            <rect x="20" y="54" width="1" height="3" />
-            <rect x="26" y="54" width="1" height="3" />
-            <rect x="29" y="50" width="1" height="3" />
-          </g>
-          <ellipse cx="128" cy="72" rx="12" ry="6" fill="#2c343c" />
-          <ellipse cx="127" cy="71" rx="12" ry="6" fill="#4a5560" />
-          <g fill="#e0715a">
-            <circle cx="136" cy="20" r="4" />
-            <circle cx="141" cy="23" r="3" />
-            <circle cx="133" cy="25" r="3" />
-          </g>
-          <g fill="#e8b04a">
-            <circle cx="18" cy="20" r="3" />
-            <circle cx="22" cy="18" r="2" />
-          </g>
-          <!-- fish -->
-          <g fill="#8ec5e8">
-            <rect x="96" y="30" width="6" height="3" />
-            <rect x="94" y="30" width="2" height="3" fill="#7ab3d6" />
-            <rect x="104" y="36" width="6" height="3" />
-            <rect x="102" y="36" width="2" height="3" fill="#7ab3d6" />
-            <rect x="99" y="42" width="6" height="3" />
-            <rect x="97" y="42" width="2" height="3" fill="#7ab3d6" />
-          </g>
-          <!-- venom cloud -->
-          <circle cx="102" cy="37" r="14" fill="#5fd3c6" opacity="0.25" />
-          <circle
-            cx="102"
-            cy="37"
-            r="14"
-            fill="none"
-            stroke="#5fd3c6"
-            stroke-width="0.6"
-            opacity="0.7"
+        <span class="art">
+          <img
+            src="./cards/snail-assassin.webp"
+            data-play="./cards/snail-assassin-play.webp"
+            width="760"
+            height="760"
+            loading="lazy"
+            alt="A cone snail creeping across a sunlit reef toward a school of fish"
           />
-          <!-- cone snail -->
-          <g transform="translate(48 50) scale(2)">
-            <rect x="4" y="2" width="10" height="5" fill="#c98a7a" />
-            <rect x="2" y="1" width="9" height="7" fill="#e9dcc0" />
-            <polygon points="10,1 14,4 10,8" fill="#e9dcc0" />
-            <rect x="1" y="3" width="2" height="3" fill="#1f6f78" />
-            <rect x="4" y="2" width="2" height="1" fill="#1f6f78" />
-            <rect x="7" y="2" width="2" height="1" fill="#1f6f78" />
-            <rect x="5" y="5" width="2" height="1" fill="#1f6f78" />
-            <rect x="8" y="5" width="2" height="1" fill="#1f6f78" />
-            <rect x="14" y="4" width="2" height="1" fill="#5fd3c6" />
-          </g>
-          <!-- octopus on patrol -->
-          <g transform="translate(132 48)">
-            <g fill="#9b3f5a">
-              <rect x="-9" y="-1" width="4" height="2" />
-              <rect x="5" y="-1" width="4" height="2" />
-              <rect x="-1" y="-9" width="2" height="4" />
-              <rect x="-1" y="5" width="2" height="4" />
-              <rect x="-7" y="-7" width="3" height="2" />
-              <rect x="4" y="-7" width="3" height="2" />
-              <rect x="-7" y="5" width="3" height="2" />
-              <rect x="4" y="5" width="3" height="2" />
-            </g>
-            <circle cx="0" cy="0" r="5" fill="#c4566f" />
-            <rect x="-3" y="-2" width="2" height="1" fill="#fff2c8" />
-            <rect x="1" y="-2" width="2" height="1" fill="#fff2c8" />
-          </g>
-          <text
-            x="128"
-            y="36"
-            font-family="system-ui, sans-serif"
-            font-size="7"
-            font-weight="700"
-            fill="#ffb3c1"
+        </span>
+        <span class="genre">Stealth</span>
+        <span class="info">
+          <span class="name" id="snail-title" role="heading" aria-level="2"
+            ><span class="sr-only">Play </span>Snail Assassin</span
           >
-            ?
-          </text>
-          <rect width="160" height="90" fill="#06192b" opacity="0.18" />
-        </svg>
-        <div class="info">
-          <h2 id="snail-title">
-            <span class="sr-only">Play </span>Snail Assassin
-          </h2>
-          <p id="snail-desc">
-            Hunt the reef as one of three venomous cone snails. Slow, patient,
+          <span class="hook" aria-hidden="true"
+            >Hunt the reef as a venomous cone snail.</span
+          >
+          <span class="sr-only" id="snail-desc"
+            >Hunt the reef as one of three venomous cone snails. Slow, patient,
             and armed with real-world chemistry. Hold still when the octopus is
-            near.
-          </p>
-          <p class="how" id="snail-how">
-            Plays on computers (keyboard and mouse) and on iPhone, iPad, and
-            Android (touch). Turn phones sideways.
-          </p>
-          <span class="play" aria-hidden="true">Play</span>
-        </div>
+            near.</span
+          >
+          <span class="sr-only" id="snail-how"
+            >Plays on computers (keyboard and mouse) and on iPhone, iPad, and
+            Android (touch). Turn phones sideways.</span
+          >
+          <span class="row" aria-hidden="true">
+            <span class="play">▶&ensp;Play</span>
+            <span class="note">Phone: sideways</span>
+          </span>
+        </span>
       </a>
 
       <a
-        class="game green"
+        class="game"
         href="./downstream/"
         aria-labelledby="down-title"
         aria-describedby="down-desc down-how"
+        style="
+          --accent: #b5e07a;
+          --base: #15341f;
+          --font: Georgia, &quot;Times New Roman&quot;, serif;
+        "
       >
-        <!-- Map scene: rain over a creek, street litter, a storm drain filter, a trap, and a pink GPS bottle -->
-        <svg
-          viewBox="0 0 160 90"
-          shape-rendering="crispEdges"
-          role="img"
-          aria-label="Pixel art: rain over a creek through town, litter on the streets, a storm drain filter, a trash trap, and a pink GPS bottle"
-        >
-          <rect width="160" height="90" fill="#6f9a52" />
-          <g fill="#5c8445">
-            <rect x="10" y="8" width="2" height="2" />
-            <rect x="60" y="74" width="2" height="2" />
-            <rect x="120" y="12" width="2" height="2" />
-            <rect x="96" y="82" width="2" height="2" />
-          </g>
-          <rect x="146" y="0" width="14" height="90" fill="#2c6a96" />
-          <rect x="143" y="0" width="3" height="90" fill="#e6d6a8" />
-          <path
-            d="M-2 22 C 30 22, 40 48, 70 46 S 110 30, 146 50"
-            stroke="#8a7a55"
-            stroke-width="16"
-            fill="none"
+        <span class="art">
+          <img
+            src="./cards/downstream.webp"
+            data-play="./cards/downstream-play.webp"
+            width="760"
+            height="760"
+            loading="lazy"
+            alt="Litter drifting down a blue river past a small town in the rain"
           />
-          <path
-            d="M-2 22 C 30 22, 40 48, 70 46 S 110 30, 146 50"
-            stroke="#3f86b0"
-            stroke-width="11"
-            fill="none"
-          />
-          <g stroke="#8cc6df" stroke-width="1">
-            <path d="M15 22 h5" />
-            <path d="M48 40 h5" />
-            <path d="M86 41 h5" />
-            <path d="M120 42 h5" />
-          </g>
-          <!-- houses -->
-          <g transform="translate(20 52)">
-            <rect x="1" y="4" width="8" height="6" fill="#f1e3c6" />
-            <polygon points="0,5 5,0 10,5" fill="#b5523b" />
-          </g>
-          <g transform="translate(34 60)">
-            <rect x="1" y="4" width="8" height="6" fill="#f1e3c6" />
-            <polygon points="0,5 5,0 10,5" fill="#b5523b" />
-          </g>
-          <g transform="translate(96 60)">
-            <rect x="0" y="3" width="16" height="8" fill="#c77a4a" />
-            <rect x="2" y="5" width="2" height="2" fill="#f1e3c6" />
-            <rect x="7" y="5" width="2" height="2" fill="#f1e3c6" />
-            <rect x="12" y="5" width="2" height="2" fill="#f1e3c6" />
-          </g>
-          <g fill="#3f6b35">
-            <circle cx="70" cy="14" r="4" />
-            <circle cx="80" cy="18" r="4" />
-            <circle cx="122" cy="22" r="4" />
-          </g>
-          <!-- trash trap across the creek -->
-          <g transform="rotate(70 112 39)">
-            <rect x="104" y="37" width="16" height="4" fill="#3a3a3a" />
-            <rect x="105" y="38" width="1" height="2" fill="#d9d2c0" />
-            <rect x="108" y="38" width="1" height="2" fill="#d9d2c0" />
-            <rect x="111" y="38" width="1" height="2" fill="#d9d2c0" />
-            <rect x="114" y="38" width="1" height="2" fill="#d9d2c0" />
-            <rect x="104" y="37" width="2" height="4" fill="#d9603b" />
-            <rect x="118" y="37" width="2" height="4" fill="#d9603b" />
-          </g>
-          <!-- litter -->
-          <rect x="30" y="27" width="4" height="2" fill="#f6f6f0" />
-          <polygon points="58,44 60,40 62,44" fill="#f2c94c" />
-          <rect x="88" y="38" width="2" height="2" fill="#e0715a" />
-          <!-- litter waiting on the street -->
-          <rect x="16" y="66" width="3" height="2" fill="#f6f6f0" />
-          <rect x="30" y="72" width="2" height="2" fill="#e0715a" />
-          <circle cx="108" cy="76" r="1.5" fill="#d94a3b" />
-          <!-- storm drain filter by the houses -->
-          <rect x="44" y="54" width="6" height="4" fill="#3a3a3a" />
-          <g fill="#9a9a9a">
-            <rect x="45" y="55" width="1" height="2" />
-            <rect x="47" y="55" width="1" height="2" />
-            <rect x="49" y="55" width="1" height="2" />
-          </g>
-          <!-- a ball and a toy floating down the creek -->
-          <circle cx="96" cy="39" r="1.5" fill="#d94a3b" />
-          <rect x="128" y="45" width="3" height="2" fill="#f2c94c" />
-          <rect x="130" y="44" width="2" height="1" fill="#f2c94c" />
-          <!-- pink GPS bottle and its trail -->
-          <path
-            d="M8 21 C 26 21, 38 44, 66 45"
-            stroke="#ff4fa3"
-            stroke-width="1"
-            fill="none"
-            stroke-dasharray="2 2"
-          />
-          <rect x="66" y="43" width="6" height="3" fill="#ff4fa3" />
-          <rect x="72" y="44" width="1" height="1" fill="#ff4fa3" />
-          <!-- rain: what washes the street litter into the creek -->
-          <rect width="160" height="90" fill="#1c2a3a" opacity="0.15" />
-          <g stroke="#cfe3f0" stroke-width="0.6" opacity="0.7">
-            <path d="M8 4 l2 6" />
-            <path d="M24 30 l2 6" />
-            <path d="M40 8 l2 6" />
-            <path d="M56 60 l2 6" />
-            <path d="M72 24 l2 6" />
-            <path d="M88 6 l2 6" />
-            <path d="M104 50 l2 6" />
-            <path d="M120 70 l2 6" />
-            <path d="M136 14 l2 6" />
-            <path d="M18 46 l2 6" />
-            <path d="M64 80 l2 6" />
-            <path d="M96 66 l2 6" />
-            <path d="M112 30 l2 6" />
-            <path d="M32 84 l2 6" />
-            <path d="M80 52 l2 6" />
-            <path d="M128 56 l2 6" />
-          </g>
-        </svg>
-        <div class="info">
-          <h2 id="down-title"><span class="sr-only">Play </span>Downstream!</h2>
-          <p id="down-desc">
-            Every creek leads to the sea, and the rain carries the litter. Place
-            bins, storm drain filters, traps and booms to stop it on the way.
-          </p>
-          <p class="how" id="down-how">
-            Plays on computers (mouse) and on iPhone, iPad, and Android (touch).
-            Turn phones sideways.
-          </p>
-          <span class="play" aria-hidden="true">Play</span>
-        </div>
+        </span>
+        <span class="genre">Strategy</span>
+        <span class="info">
+          <span class="name" id="down-title" role="heading" aria-level="2"
+            ><span class="sr-only">Play </span>Downstream!</span
+          >
+          <span class="hook" aria-hidden="true"
+            >Catch the litter before it reaches the sea.</span
+          >
+          <span class="sr-only" id="down-desc"
+            >Every creek leads to the sea, and the rain carries the litter.
+            Place bins, storm drain filters, traps and booms to stop it on the
+            way.</span
+          >
+          <span class="sr-only" id="down-how"
+            >Plays on computers (mouse) and on iPhone, iPad, and Android
+            (touch). Turn phones sideways.</span
+          >
+          <span class="row" aria-hidden="true">
+            <span class="play">▶&ensp;Play</span>
+            <span class="note">Phone: sideways</span>
+          </span>
+        </span>
       </a>
+
       <a
-        class="game violet"
+        class="game"
         href="./off-target/"
         aria-labelledby="off-title"
         aria-describedby="off-desc off-how"
+        style="
+          --accent: #f2b632;
+          --base: #1a1150;
+          --font: ui-monospace, Menlo, Consolas, monospace;
+        "
       >
-        <!-- Platform scene: a little golden hero running toward a big cutting machine and a DNA strand -->
-        <svg
-          viewBox="0 0 160 90"
-          shape-rendering="crispEdges"
-          role="img"
-          aria-label="Pixel art: a small golden hero runs and jumps across purple platforms toward a big magenta machine about to cut a strand of DNA, with a countdown overhead"
-        >
-          <rect width="160" height="90" fill="#0d0a1f" />
-          <rect y="80" width="160" height="10" fill="#5a3f8f" />
-          <rect y="80" width="160" height="2" fill="#8a6cc4" />
-          <rect x="40" y="60" width="26" height="5" fill="#5a3f8f" />
-          <rect x="40" y="60" width="26" height="1" fill="#8a6cc4" />
-          <!-- spikes -->
-          <polygon points="72,80 75,74 78,80 81,74 84,80" fill="#d6334a" />
-          <!-- ladder (filament) -->
-          <g fill="#9be08a">
-            <rect x="30" y="62" width="2" height="2" /><rect x="30" y="68" width="2" height="2" /><rect x="30" y="74" width="2" height="2" />
-            <rect x="33" y="65" width="2" height="2" /><rect x="33" y="71" width="2" height="2" /><rect x="33" y="77" width="2" height="2" />
-          </g>
-          <!-- the hero, mid-jump -->
-          <g transform="translate(50 46)">
-            <rect x="1" y="0" width="8" height="7" fill="#f2b632" />
-            <rect x="2" y="2" width="6" height="4" fill="#2b2050" />
-            <rect x="3" y="3" width="1" height="1" fill="#9ff0d0" /><rect x="6" y="4" width="1" height="1" fill="#9ff0d0" />
-            <rect x="4" y="7" width="2" height="2" fill="#e39a3b" />
-            <rect x="1" y="9" width="2" height="1" fill="#f4f0ff" /><rect x="7" y="9" width="2" height="1" fill="#f4f0ff" />
-          </g>
-          <!-- CHOP and GENE -->
-          <g transform="translate(108 52)">
-            <rect x="0" y="4" width="34" height="20" rx="4" fill="#b23a6b" />
-            <rect x="5" y="9" width="6" height="5" fill="#f4f0ff" /><rect x="22" y="9" width="6" height="5" fill="#f4f0ff" />
-            <rect x="8" y="11" width="3" height="3" fill="#080614" /><rect x="22" y="11" width="3" height="3" fill="#080614" />
-            <polygon points="12,24 16,24 13,30" fill="#d8d8e8" /><polygon points="18,24 22,24 21,30" fill="#d8d8e8" />
-          </g>
-          <ellipse cx="102" cy="44" rx="5" ry="3" fill="#ffa64d" />
-          <g>
-            <rect x="110" y="76" width="3" height="2" fill="#58c4f0" /><rect x="116" y="74" width="3" height="2" fill="#f06c9b" />
-            <rect x="122" y="76" width="3" height="2" fill="#58c4f0" /><rect x="128" y="74" width="3" height="2" fill="#f06c9b" />
-            <rect x="134" y="76" width="3" height="2" fill="#58c4f0" />
-          </g>
-          <!-- countdown -->
-          <rect x="96" y="8" width="56" height="7" fill="#2a1b4d" stroke="#f2b632" stroke-width="1" />
-          <rect x="97" y="10" width="38" height="3" fill="#d6334a" />
-          <rect x="8" y="8" width="5" height="5" fill="#f2b632" /><rect x="15" y="8" width="5" height="5" fill="#f2b632" /><rect x="22" y="8" width="5" height="5" fill="#3a3050" />
-        </svg>
-        <div class="info">
-          <h2 id="off-title"><span class="sr-only">Play </span>OFF TARGET.</h2>
-          <p id="off-desc">
-            Every second counts. Run, jump and climb across a microscopic world to stop a giant
-            cutting machine before it hits the wrong target.
-          </p>
-          <p class="how" id="off-how">
-            Plays on computers (keyboard or gamepad) and on iPhone, iPad, and Android (touch).
-            Turn phones sideways.
-          </p>
-          <span class="play" aria-hidden="true">Play</span>
-        </div>
+        <span class="art">
+          <img
+            src="./cards/off-target.webp"
+            data-play="./cards/off-target-play.webp"
+            width="760"
+            height="760"
+            loading="lazy"
+            alt="A tiny hero leaping toward a big pink cutting machine perched on DNA"
+          />
+        </span>
+        <span class="genre">Platformer</span>
+        <span class="info">
+          <span class="name" id="off-title" role="heading" aria-level="2"
+            ><span class="sr-only">Play </span>OFF TARGET.</span
+          >
+          <span class="hook" aria-hidden="true"
+            >Stop the cutter before it hits the wrong target.</span
+          >
+          <span class="sr-only" id="off-desc"
+            >Every second counts. Run, jump and climb across a microscopic world
+            to stop a giant cutting machine before it hits the wrong
+            target.</span
+          >
+          <span class="sr-only" id="off-how"
+            >Plays on computers (keyboard or gamepad) and on iPhone, iPad, and
+            Android (touch). Turn phones sideways.</span
+          >
+          <span class="row" aria-hidden="true">
+            <span class="play">▶&ensp;Play</span>
+            <span class="note">Phone: sideways</span>
+          </span>
+        </span>
       </a>
 
       <a
-        class="game violet"
+        class="game"
         href="./dr-anti-crispr/"
         aria-labelledby="dac-title"
         aria-describedby="dac-desc dac-how"
+        style="
+          --accent: #8ff0d0;
+          --base: #180f38;
+          --font: ui-monospace, Menlo, Consolas, monospace;
+        "
       >
-        <!-- Shooter scene: a phage hero at the bottom firing turquoise shots at red and violet machines -->
-        <svg
-          viewBox="0 0 160 90"
-          shape-rendering="crispEdges"
-          role="img"
-          aria-label="Pixel art: a golden phage hero at the bottom of a dark purple cell fires turquoise shots at waves of red and violet machines; one machine wears a padlock"
-        >
-          <rect width="160" height="90" fill="#161235" />
-          <rect width="6" height="90" fill="#3d2a6e" /><rect x="154" width="6" height="90" fill="#3d2a6e" />
-          <g fill="#8a6cc4">
-            <circle cx="6" cy="10" r="2" /><circle cx="6" cy="30" r="2" /><circle cx="6" cy="50" r="2" /><circle cx="6" cy="70" r="2" />
-            <circle cx="154" cy="20" r="2" /><circle cx="154" cy="40" r="2" /><circle cx="154" cy="60" r="2" /><circle cx="154" cy="80" r="2" />
-          </g>
-          <circle cx="40" cy="30" r="6" fill="none" stroke="#3a5f9f" stroke-width="1.5" />
-          <!-- machines -->
-          <g transform="translate(50 10)"><ellipse cx="6" cy="5" rx="6" ry="5" fill="#d6334a" /><polygon points="2,9 5,9 2,13" fill="#e8e8f4" /><polygon points="7,9 10,9 10,13" fill="#e8e8f4" /></g>
-          <g transform="translate(96 16)"><ellipse cx="6" cy="5" rx="6" ry="5" fill="#d6334a" /><polygon points="2,9 5,9 2,13" fill="#e8e8f4" /><polygon points="7,9 10,9 10,13" fill="#e8e8f4" /></g>
-          <g transform="translate(118 6)"><circle cx="5" cy="5" r="5" fill="#9b4fd6" /><rect x="3" y="3" width="4" height="4" fill="#f4f0ff" /><rect x="4" y="4" width="2" height="2" fill="#d6334a" /></g>
-          <g transform="translate(72 30)">
-            <ellipse cx="6" cy="5" rx="6" ry="5" fill="#8f8fa8" />
-            <rect x="3" y="-5" width="6" height="5" fill="#9ff0d0" /><rect x="4" y="-8" width="4" height="4" fill="none" stroke="#9ff0d0" stroke-width="1" />
-          </g>
-          <!-- shots -->
-          <g fill="#4fe0c0">
-            <rect x="78" y="44" width="3" height="4" /><rect x="72" y="56" width="3" height="4" /><rect x="88" y="52" width="3" height="4" /><rect x="96" y="34" width="3" height="4" />
-          </g>
-          <!-- the doctor -->
-          <g transform="translate(73 64)">
-            <polygon points="3,0 11,0 14,4 14,9 11,12 3,12 0,9 0,4" fill="#3a2a6e" stroke="#f2b632" stroke-width="1" />
-            <path d="M3 4 q2 2 4 0 t4 0 M3 8 q2 2 4 0 t4 0" stroke="#9ff0d0" stroke-width="1" fill="none" />
-            <rect x="5" y="12" width="4" height="7" fill="#f2b632" />
-            <rect x="-3" y="13" width="4" height="3" fill="#4fe0c0" /><rect x="13" y="13" width="4" height="3" fill="#4fe0c0" />
-            <path d="M5 19 L1 25 M9 19 L13 25" stroke="#f4f0ff" stroke-width="1" />
-          </g>
-          <!-- genome integrity bar -->
-          <rect x="10" y="4" width="34" height="4" fill="#2a1b4d" stroke="#f2b632" stroke-width="0.6" />
-          <rect x="11" y="5" width="26" height="2" fill="#9ff0d0" />
-        </svg>
-        <div class="info">
-          <h2 id="dac-title"><span class="sr-only">Play </span>DR. ANTI-CRISPR</h2>
-          <p id="dac-desc">
-            One phage. An entire army. Dodge, upgrade and call in reinforcements as wave after
-            wave of cutting machines come for your genome.
-          </p>
-          <p class="how" id="dac-how">
-            Made for phones held upright (drag to move). Also plays on computers with the keyboard
-            or a gamepad.
-          </p>
-          <span class="play" aria-hidden="true">Play</span>
-        </div>
+        <span class="art">
+          <img
+            src="./cards/dr-anti-crispr.webp"
+            data-play="./cards/dr-anti-crispr-play.webp"
+            width="760"
+            height="760"
+            loading="lazy"
+            alt="A phage surrounded by purple cutting machines inside a glowing cell"
+          />
+        </span>
+        <span class="genre">Arcade shooter</span>
+        <span class="info">
+          <span class="name" id="dac-title" role="heading" aria-level="2"
+            ><span class="sr-only">Play </span>DR. ANTI-CRISPR</span
+          >
+          <span class="hook" aria-hidden="true"
+            >One phage. An entire army.</span
+          >
+          <span class="sr-only" id="dac-desc"
+            >One phage. An entire army. Dodge, upgrade and call in
+            reinforcements as wave after wave of cutting machines come for your
+            genome.</span
+          >
+          <span class="sr-only" id="dac-how"
+            >Made for phones held upright (drag to move). Also plays on
+            computers with the keyboard or a gamepad.</span
+          >
+          <span class="row" aria-hidden="true">
+            <span class="play">▶&ensp;Play</span>
+            <span class="note">Phone: upright</span>
+          </span>
+        </span>
       </a>
 
       <a
-        class="game amber"
+        class="game"
         href="./starstruck/"
         aria-labelledby="ss-title"
         aria-describedby="ss-desc ss-how"
+        style="
+          --accent: #ff9db0;
+          --base: #1f1315;
+          --font: ui-monospace, Menlo, Consolas, monospace;
+        "
       >
-        <!-- Burrow scene: a mole feeling out a worm in the dark with its star-shaped nose -->
-        <svg
-          viewBox="0 0 160 90"
-          shape-rendering="crispEdges"
-          role="img"
-          aria-label="Pixel art: an underground burrow where a small dark mole reaches a star-shaped, pink nose toward a worm, beside a pebble and a root"
-        >
-          <rect width="160" height="90" fill="#49362c" />
-          <g fill="#56402f">
-            <rect x="10" y="8" width="3" height="3" />
-            <rect x="140" y="14" width="3" height="3" />
-            <rect x="24" y="72" width="3" height="3" />
-            <rect x="122" y="78" width="3" height="3" />
-          </g>
-          <g fill="#3b2b23">
-            <rect x="50" y="6" width="4" height="2" />
-            <rect x="100" y="80" width="5" height="2" />
-            <rect x="6" y="40" width="4" height="2" />
-          </g>
-          <!-- the dark tunnel -->
-          <rect x="0" y="30" width="160" height="34" fill="#171c22" />
-          <rect x="64" y="0" width="18" height="90" fill="#171c22" />
-          <!-- a root growing down from the ceiling -->
-          <path
-            d="M30 30 q4 10 -2 18 q-4 8 3 14"
-            stroke="#829e86"
-            stroke-width="2"
-            fill="none"
+        <span class="art">
+          <img
+            src="./cards/starstruck.webp"
+            data-play="./cards/starstruck-play.webp"
+            width="760"
+            height="760"
+            loading="lazy"
+            alt="A star-nosed mole feeling its way along a dark tunnel"
           />
-          <!-- a pebble -->
-          <circle cx="122" cy="50" r="5" fill="#c9ab86" stroke="#0c0f13" stroke-width="1" />
-          <!-- the worm -->
-          <g transform="translate(96 47)">
-            <rect x="0" y="0" width="6" height="4" rx="2" fill="#f0a9a9" />
-            <rect x="5" y="1" width="6" height="4" rx="2" fill="#d98d98" />
-            <rect x="10" y="0" width="6" height="4" rx="2" fill="#f0a9a9" />
-          </g>
-          <!-- a touch mark where the nose meets the worm -->
-          <circle cx="92" cy="50" r="4" fill="#f0a9a9" opacity="0.35" />
-          <!-- Diggy, nose reaching for the worm -->
-          <g transform="translate(55 42)">
-            <ellipse cx="14" cy="10" rx="14" ry="9" fill="#2c2c33" />
-            <ellipse cx="22" cy="10" rx="6" ry="6" fill="#2c2c33" />
-            <g stroke="#d98d98" stroke-width="0.8">
-              <line x1="27" y1="10" x2="41" y2="0" />
-              <line x1="27" y1="10" x2="42" y2="3" />
-              <line x1="27" y1="10" x2="43" y2="6" />
-              <line x1="27" y1="10" x2="43" y2="10" />
-              <line x1="27" y1="10" x2="43" y2="14" />
-              <line x1="27" y1="10" x2="42" y2="17" />
-              <line x1="27" y1="10" x2="41" y2="20" />
-            </g>
-            <circle cx="27" cy="10" r="2" fill="#1a1a20" />
-            <ellipse cx="4" cy="4" rx="4" ry="3" fill="#d98d98" />
-            <ellipse cx="4" cy="16" rx="4" ry="3" fill="#d98d98" />
-            <polygon points="8,6 11,6 9,10 12,10 7,16 8,11 6,11" fill="#ebc478" />
-          </g>
-        </svg>
-        <div class="info">
-          <h2 id="ss-title"><span class="sr-only">Play </span>STARSTRUCK.</h2>
-          <p id="ss-desc">
-            It's not what you see. It's what you feel. Explore a pitch-dark burrow by touch alone,
-            using a star-shaped nose with 22 sensing rays, to find and eat your next meal.
-          </p>
-          <p class="how" id="ss-how">
-            Plays on computers (keyboard or gamepad) and on iPhone, iPad, and Android (touch).
-          </p>
-          <span class="play" aria-hidden="true">Play</span>
-        </div>
+        </span>
+        <span class="genre">Sensory arcade</span>
+        <span class="info">
+          <span class="name" id="ss-title" role="heading" aria-level="2"
+            ><span class="sr-only">Play </span>STARSTRUCK.</span
+          >
+          <span class="hook" aria-hidden="true"
+            >It’s not what you see. It’s what you feel.</span
+          >
+          <span class="sr-only" id="ss-desc"
+            >It's not what you see. It's what you feel. Explore a pitch-dark
+            burrow by touch alone, using a star-shaped nose with 22 sensing
+            rays, to find and eat your next meal.</span
+          >
+          <span class="sr-only" id="ss-how"
+            >Plays on computers (keyboard or gamepad) and on iPhone, iPad, and
+            Android (touch).</span
+          >
+          <span class="row" aria-hidden="true">
+            <span class="play">▶&ensp;Play</span>
+            <span class="note">Phone: sideways</span>
+          </span>
+        </span>
       </a>
 
       <a
@@ -642,95 +451,44 @@
         href="./ridgerunner/"
         aria-labelledby="rr-title"
         aria-describedby="rr-desc rr-how"
+        style="
+          --accent: #e6bd80;
+          --base: #10261c;
+          --font: system-ui, -apple-system, sans-serif;
+        "
       >
-        <!-- A ridge scene: two headwater streams fed by distant mountains on either side of a
-             forested divide, a salamander partway across the overland gap between them -->
-        <svg
-          viewBox="0 0 160 90"
-          shape-rendering="crispEdges"
-          role="img"
-          aria-label="Pixel art: a small salamander crossing a narrow forested ridge between two separate mountain streams"
-        >
-          <rect width="160" height="90" fill="#0f1a16" />
-          <rect x="0" y="0" width="160" height="34" fill="#1c2f28" opacity="0.5" />
-          <rect x="0" y="0" width="58" height="90" fill="#629bac" opacity="0.55" />
-          <rect x="102" y="0" width="58" height="90" fill="#629bac" opacity="0.55" />
-          <!-- the mountains each stream drains from -->
-          <g fill="#4a5a5e" opacity="0.6">
-            <polygon points="0,26 14,6 29,26" />
-            <polygon points="131,30 146,8 160,30" />
-          </g>
-          <g fill="#5f7276" opacity="0.4">
-            <polygon points="18,26 26,14 36,26" />
-            <polygon points="124,30 134,16 146,30" />
-          </g>
-          <!-- a shimmer of current on each stream -->
-          <g stroke="#cfe9f0" stroke-width="1" opacity="0.45">
-            <line x1="6" y1="40" x2="20" y2="48" />
-            <line x1="14" y1="64" x2="26" y2="70" />
-            <line x1="112" y1="18" x2="124" y2="24" />
-            <line x1="120" y1="56" x2="134" y2="62" />
-          </g>
-          <g fill="#78966b">
-            <rect x="10" y="10" width="4" height="4" />
-            <rect x="140" y="70" width="4" height="4" />
-            <rect x="30" y="60" width="3" height="3" />
-            <rect x="124" y="20" width="3" height="3" />
-          </g>
-          <!-- the ridge: a band of darker forest floor between the two streams -->
-          <rect x="58" y="0" width="44" height="90" fill="#14201a" />
-          <!-- moss patches on the forest floor, echoing the game's own tile art -->
-          <g fill="#3a4e33" opacity="0.6">
-            <circle cx="62" cy="48" r="3" />
-            <circle cx="96" cy="22" r="2.4" />
-            <circle cx="64" cy="70" r="2" />
-          </g>
-          <!-- a scattering of firs along the ridge -->
-          <g fill="#1c3328">
-            <polygon points="66,30 71,18 76,30" />
-            <polygon points="68,36 71,28 74,36" />
-            <polygon points="84,74 90,60 96,74" />
-            <polygon points="86,80 90,72 94,80" />
-            <polygon points="60,58 64,50 68,58" />
-            <polygon points="94,12 98,4 102,12" />
-          </g>
-          <g fill="#4a3f30">
-            <rect x="64" y="52" width="3" height="3" />
-            <rect x="90" y="44" width="3" height="3" />
-            <rect x="72" y="66" width="3" height="3" />
-          </g>
-          <!-- fireflies, drifting over the divide -->
-          <circle cx="94" cy="24" r="1.2" fill="#d9b27c" opacity="0.8" />
-          <circle cx="62" cy="62" r="1" fill="#d9b27c" opacity="0.6" />
-          <circle cx="88" cy="40" r="0.9" fill="#d9b27c" opacity="0.5" />
-          <!-- Moss, crossing: a longer, sinuous body with a wider head and small splayed legs -->
-          <g transform="translate(70 46)">
-            <ellipse cx="3" cy="2" rx="5" ry="3" fill="#6b5a44" />
-            <ellipse cx="11" cy="2" rx="7" ry="3.4" fill="#7a6850" />
-            <ellipse cx="20" cy="2" rx="7" ry="3.6" fill="#86735c" />
-            <ellipse cx="28" cy="1.5" rx="5.5" ry="3" fill="#8a7760" />
-            <g fill="#5a4a38">
-              <rect x="8" y="-3" width="2" height="3" />
-              <rect x="8" y="5" width="2" height="3" />
-              <rect x="22" y="-3.5" width="2" height="3" />
-              <rect x="22" y="5" width="2" height="3" />
-            </g>
-            <circle cx="31" cy="0.5" r="1.1" fill="#0c0f0c" />
-            <circle cx="31.4" cy="0.1" r="0.4" fill="#d9b27c" />
-          </g>
-        </svg>
-        <div class="info">
-          <h2 id="rr-title"><span class="sr-only">Play </span>RIDGERUNNER.</h2>
-          <p id="rr-desc">
-            Follow the water. Cross the divide. Guide a torrent salamander between mountain
-            streams, keeping its skin damp enough to survive the short, risky walks overland
-            between them.
-          </p>
-          <p class="how" id="rr-how">
-            Plays on computers (keyboard or gamepad) and on iPhone, iPad, and Android (touch).
-          </p>
-          <span class="play" aria-hidden="true">Play</span>
-        </div>
+        <span class="art">
+          <img
+            src="./cards/ridgerunner.webp"
+            data-play="./cards/ridgerunner-play.webp"
+            width="760"
+            height="760"
+            loading="lazy"
+            alt="A spotted salamander swimming down a forest stream beside fallen logs"
+          />
+        </span>
+        <span class="genre">Exploration</span>
+        <span class="info">
+          <span class="name" id="rr-title" role="heading" aria-level="2"
+            ><span class="sr-only">Play </span>RIDGERUNNER.</span
+          >
+          <span class="hook" aria-hidden="true"
+            >Follow the water. Cross the divide.</span
+          >
+          <span class="sr-only" id="rr-desc"
+            >Follow the water. Cross the divide. Guide a torrent salamander
+            between mountain streams, keeping its skin damp enough to survive
+            the short, risky walks overland between them.</span
+          >
+          <span class="sr-only" id="rr-how"
+            >Plays on computers (keyboard or gamepad) and on iPhone, iPad, and
+            Android (touch).</span
+          >
+          <span class="row" aria-hidden="true">
+            <span class="play">▶&ensp;Play</span>
+            <span class="note">Phone: sideways</span>
+          </span>
+        </span>
       </a>
 
       <a
@@ -738,72 +496,45 @@
         href="./queenless/"
         aria-labelledby="ql-title"
         aria-describedby="ql-desc ql-how"
+        style="
+          --accent: #f2c455;
+          --base: #22330f;
+          --font: Georgia, &quot;Times New Roman&quot;, serif;
+        "
       >
-        <!-- A honeycomb nest at dusk: rows of brood cells, a few worker bees drifting between
-             them, and one cell at the center left empty where the queen used to be -->
-        <svg
-          viewBox="0 0 160 90"
-          shape-rendering="crispEdges"
-          role="img"
-          aria-label="Pixel art: worker bees tending a honeycomb nest, with one cell at the center left empty"
-        >
-          <rect width="160" height="90" fill="#241a10" />
-          <g fill="#5a3f28">
-            <circle cx="24" cy="18" r="9" />
-            <circle cx="46" cy="14" r="9" />
-            <circle cx="68" cy="18" r="9" />
-            <circle cx="24" cy="36" r="9" />
-            <circle cx="68" cy="36" r="9" />
-            <circle cx="46" cy="58" r="9" />
-            <circle cx="24" cy="62" r="9" />
-            <circle cx="68" cy="62" r="9" />
-            <circle cx="46" cy="76" r="9" />
-          </g>
-          <g fill="#e8b84b" opacity="0.85">
-            <circle cx="24" cy="18" r="5.5" />
-            <circle cx="68" cy="18" r="5.5" />
-            <circle cx="24" cy="36" r="5.5" />
-            <circle cx="68" cy="36" r="5.5" />
-            <circle cx="24" cy="62" r="5.5" />
-            <circle cx="68" cy="62" r="5.5" />
-            <circle cx="46" cy="58" r="5.5" />
-            <circle cx="46" cy="76" r="5.5" />
-          </g>
-          <!-- the empty cell where the queen was -->
-          <circle cx="46" cy="14" r="9" fill="#1a120a" />
-          <circle cx="46" cy="14" r="9" fill="none" stroke="#e8b84b" stroke-width="1.5" opacity="0.6" />
-          <!-- worker bees, drifting in -->
-          <g transform="translate(96 20)">
-            <ellipse cx="0" cy="0" rx="4" ry="3" fill="#1a120a" />
-            <rect x="-2" y="-2" width="1.5" height="4" fill="#e8b84b" />
-            <rect x="1" y="-2" width="1.5" height="4" fill="#e8b84b" />
-            <ellipse cx="-3" cy="-3" rx="3" ry="1.6" fill="#f6ead0" opacity="0.8" />
-          </g>
-          <g transform="translate(118 50) scale(1.15)">
-            <ellipse cx="0" cy="0" rx="4" ry="3" fill="#1a120a" />
-            <rect x="-2" y="-2" width="1.5" height="4" fill="#e8b84b" />
-            <rect x="1" y="-2" width="1.5" height="4" fill="#e8b84b" />
-            <ellipse cx="3" cy="-3" rx="3" ry="1.6" fill="#f6ead0" opacity="0.8" />
-          </g>
-          <g transform="translate(100 72) scale(0.9)">
-            <ellipse cx="0" cy="0" rx="4" ry="3" fill="#1a120a" />
-            <rect x="-2" y="-2" width="1.5" height="4" fill="#e8b84b" />
-            <rect x="1" y="-2" width="1.5" height="4" fill="#e8b84b" />
-            <ellipse cx="-3" cy="-3" rx="3" ry="1.6" fill="#f6ead0" opacity="0.8" />
-          </g>
-        </svg>
-        <div class="info">
-          <h2 id="ql-title"><span class="sr-only">Play </span>QUEENLESS</h2>
-          <p id="ql-desc">
-            One colony. No queen. Every bee matters. Move as a single worker among a hive of
-            autonomous nestmates, and ring a Buzz Pulse to help them notice what's needed, as the
-            colony reorganizes itself after the queen is gone.
-          </p>
-          <p class="how" id="ql-how">
-            Plays on computers (keyboard or gamepad) and on iPhone, iPad, and Android (touch).
-          </p>
-          <span class="play" aria-hidden="true">Play</span>
-        </div>
+        <span class="art">
+          <img
+            src="./cards/queenless.webp"
+            data-play="./cards/queenless-play.webp"
+            width="760"
+            height="760"
+            loading="lazy"
+            alt="Fuzzy bumble bees gathering around a glowing pink flower"
+          />
+        </span>
+        <span class="genre">Colony strategy</span>
+        <span class="info">
+          <span class="name" id="ql-title" role="heading" aria-level="2"
+            ><span class="sr-only">Play </span>QUEENLESS</span
+          >
+          <span class="hook" aria-hidden="true"
+            >One colony. No queen. Every bee matters.</span
+          >
+          <span class="sr-only" id="ql-desc"
+            >One colony. No queen. Every bee matters. Move as a single worker
+            among a hive of autonomous nestmates, and ring a Buzz Pulse to help
+            them notice what's needed, as the colony reorganizes itself after
+            the queen is gone.</span
+          >
+          <span class="sr-only" id="ql-how"
+            >Plays on computers (keyboard or gamepad) and on iPhone, iPad, and
+            Android (touch).</span
+          >
+          <span class="row" aria-hidden="true">
+            <span class="play">▶&ensp;Play</span>
+            <span class="note">Phone: sideways</span>
+          </span>
+        </span>
       </a>
 
       <a
@@ -811,174 +542,91 @@
         href="./antarctic-expedition/"
         aria-labelledby="ae-title"
         aria-describedby="ae-desc ae-how"
+        style="
+          --accent: #8fe3ff;
+          --base: #06263a;
+          --font: ui-monospace, Menlo, Consolas, monospace;
+        "
       >
-        <!-- A dive beneath Antarctic pack ice: a seal gliding over open water trailing a bubble
-             path down to a single drop of seawater, magnified into drifting microscope
-             particles — copepod, diatom, and an unknown — at lower right -->
-        <svg
-          viewBox="0 0 160 90"
-          shape-rendering="crispEdges"
-          role="img"
-          aria-label="Pixel art: a seal swimming beneath Antarctic pack ice, trailing bubbles down to a magnified drop of seawater showing a copepod, a diatom, and an unidentified particle"
-        >
-          <rect width="160" height="90" fill="#071e2d" />
-          <rect x="0" y="22" width="160" height="30" fill="#123d55" opacity="0.3" />
-          <rect x="0" y="52" width="160" height="38" fill="#040f17" opacity="0.35" />
-          <rect width="160" height="22" fill="#e6f4f5" opacity="0.92" />
-          <polygon points="0,22 18,10 34,22" fill="#cfe7ea" />
-          <polygon points="60,22 78,6 98,22" fill="#cfe7ea" />
-          <polygon points="118,22 138,12 160,22" fill="#cfe7ea" />
-          <!-- a submerged floe, drifting below the surface ice -->
-          <polygon points="6,34 24,29 28,43 10,47" fill="#cfe7ea" opacity="0.22" />
-          <!-- faint light shafts falling from the surface -->
-          <g fill="#e6f4f5" opacity="0.08">
-            <polygon points="22,22 30,22 16,60 10,60" />
-            <polygon points="90,22 98,22 108,70 100,70" />
-          </g>
-          <g fill="#8ac6d4" opacity="0.35">
-            <circle cx="20" cy="40" r="1.4" />
-            <circle cx="50" cy="60" r="1" />
-            <circle cx="100" cy="30" r="1.2" />
-            <circle cx="130" cy="52" r="1" />
-            <circle cx="70" cy="76" r="1" />
-          </g>
-          <!-- the seal, mid-glide: body, head, both flippers, a tail fluke -->
-          <g transform="translate(34 46)">
-            <ellipse cx="0" cy="0" rx="20" ry="8" fill="#123d55" />
-            <ellipse cx="-16" cy="-1" rx="8" ry="6" fill="#16496a" />
-            <polygon points="16,2 26,6 20,9" fill="#123d55" />
-            <polygon points="2,7 -2,15 6,10" fill="#0e3146" opacity="0.9" />
-            <polygon points="-6,-6 -14,-11 -11,-2" fill="#0e3146" opacity="0.9" />
-            <circle cx="-20" cy="-2" r="1.3" fill="#040f17" />
-          </g>
-          <!-- a pair of krill, drifting near the seal -->
-          <g fill="#8ac6d4" opacity="0.6">
-            <ellipse cx="12" cy="62" rx="5" ry="1.8" />
-            <ellipse cx="20" cy="68" rx="4" ry="1.5" />
-          </g>
-          <!-- a trail of bubbles following the seal's path down to the drop sampled from it -->
-          <path
-            d="M56 50 Q88 54 106 63"
-            stroke="#8ac6d4"
-            stroke-width="1"
-            stroke-dasharray="2 3"
-            fill="none"
-            opacity="0.5"
+        <span class="art">
+          <img
+            src="./cards/antarctic-expedition.webp"
+            data-play="./cards/antarctic-expedition-play.webp"
+            width="760"
+            height="760"
+            loading="lazy"
+            alt="A diver swimming with seals and krill under Antarctic ice"
           />
-          <g fill="none" stroke="#cfe7ea" opacity="0.5">
-            <circle cx="66" cy="52" r="1.2" />
-            <circle cx="82" cy="56" r="1" />
-            <circle cx="96" cy="60" r="1.4" />
-          </g>
-          <!-- the magnified drop, lower right: a copepod, a diatom, and an unknown particle -->
-          <circle cx="128" cy="66" r="20" fill="#123d55" opacity="0.55" stroke="#8ac6d4" stroke-width="1.5" />
-          <!-- the copepod: a tiny body with antennae longer than itself -->
-          <g stroke="#68e3b2" stroke-width="0.8" fill="none">
-            <line x1="120" y1="60" x2="115" y2="56" />
-            <line x1="120" y1="60" x2="116" y2="61" />
-          </g>
-          <ellipse cx="120" cy="60" rx="2.2" ry="1.4" fill="#68e3b2" />
-          <!-- the diatom: a small symmetric striated shell -->
-          <g stroke="#68e3b2" stroke-width="0.6" opacity="0.8">
-            <line x1="132" y1="71" x2="136" y2="73" />
-          </g>
-          <ellipse cx="134" cy="72" rx="3" ry="1.4" fill="#68e3b2" />
-          <!-- an unidentified particle, honestly marked rather than guessed -->
-          <circle cx="136" cy="58" r="1.6" fill="#f2c978" opacity="0.8" />
-        </svg>
-        <div class="info">
-          <h2 id="ae-title"><span class="sr-only">Play </span>ANTARCTIC EXPEDITION</h2>
-          <p id="ae-desc">
-            Dive beneath the ice to photograph wildlife, then follow a single drop of seawater
-            under the microscope — all the way down to a single cryo-electron image. Document
-            what you find, and document what you're genuinely unsure about, too.
-          </p>
-          <p class="how" id="ae-how">
-            Plays on computers (keyboard or gamepad) and on iPhone, iPad, and Android (touch).
-          </p>
-          <span class="play" aria-hidden="true">Play</span>
-        </div>
+        </span>
+        <span class="genre">Photo dive</span>
+        <span class="info">
+          <span class="name" id="ae-title" role="heading" aria-level="2"
+            ><span class="sr-only">Play </span>ANTARCTIC EXPEDITION</span
+          >
+          <span class="hook" aria-hidden="true"
+            >Dive under the ice, then into a single drop.</span
+          >
+          <span class="sr-only" id="ae-desc"
+            >Dive beneath the ice to photograph wildlife, then follow a single
+            drop of seawater under the microscope — all the way down to a single
+            cryo-electron image. Document what you find, and document what
+            you're genuinely unsure about, too.</span
+          >
+          <span class="sr-only" id="ae-how"
+            >Plays on computers (keyboard or gamepad) and on iPhone, iPad, and
+            Android (touch).</span
+          >
+          <span class="row" aria-hidden="true">
+            <span class="play">▶&ensp;Play</span>
+            <span class="note">Phone: sideways</span>
+          </span>
+        </span>
       </a>
 
       <a
-        class="game mud"
+        class="game"
         href="./muck-life/"
         aria-labelledby="ml-title"
         aria-describedby="ml-desc ml-how"
+        style="
+          --accent: #5ff0d8;
+          --base: #1c1410;
+          --font: system-ui, -apple-system, sans-serif;
+        "
       >
-        <!-- A marsh cross-section: cattails above the waterline, a rhizome running through dark
-             mud, and adventitious roots below it, each tip wrapped in a glowing oxygen pool, with a
-             cluster of fine lateral roots and a broad plume at lower left -->
-        <svg
-          viewBox="0 0 160 90"
-          shape-rendering="crispEdges"
-          role="img"
-          aria-label="Pixel art: cattails above a marsh, with roots in the mud below glowing where they release oxygen"
-        >
-          <rect width="160" height="90" fill="#28231f" />
-          <rect width="160" height="22" fill="#8fc3cf" />
-          <rect y="14" width="160" height="8" fill="#e9dcb4" opacity="0.7" />
-          <rect y="22" width="160" height="4" fill="#6b9a9e" />
-          <rect y="26" width="160" height="20" fill="#5b4839" />
-          <rect y="46" width="160" height="22" fill="#4a3a2e" />
-          <!-- cattails -->
-          <g fill="#688c55">
-            <polygon points="38,22 40,22 34,4" />
-            <polygon points="39,22 41,22 46,6" />
-            <polygon points="118,22 120,22 113,6" />
-            <polygon points="119,22 121,22 126,3" />
-          </g>
-          <rect x="39" y="2" width="2" height="9" rx="1" fill="#6b4428" />
-          <rect x="119" y="0" width="2" height="9" rx="1" fill="#6b4428" />
-          <!-- oxygen pools (imaging colours) -->
-          <g fill="#70dab8">
-            <circle cx="60" cy="56" r="9" opacity="0.25" />
-            <circle cx="60" cy="56" r="5" opacity="0.45" />
-            <circle cx="104" cy="66" r="9" opacity="0.25" />
-            <circle cx="104" cy="66" r="5" opacity="0.45" />
-            <ellipse cx="30" cy="62" rx="16" ry="10" opacity="0.22" />
-          </g>
-          <circle cx="60" cy="56" r="2" fill="#80dce3" />
-          <circle cx="104" cy="66" r="2" fill="#80dce3" />
-          <!-- rhizome with nodes, roots below -->
-          <rect x="14" y="31" width="132" height="3" fill="#c6ad84" />
-          <g fill="#9c7b52">
-            <rect x="44" y="30" width="1" height="5" />
-            <rect x="80" y="30" width="1" height="5" />
-            <rect x="116" y="30" width="1" height="5" />
-          </g>
-          <g stroke="#c6ad84" stroke-width="1.5" fill="none">
-            <path d="M58 34 Q57 46 60 56" />
-            <path d="M100 34 Q104 50 104 66" />
-            <path d="M28 34 Q27 46 30 60" />
-          </g>
-          <g stroke="#e9d9b6" stroke-width="0.6">
-            <line x1="29" y1="50" x2="20" y2="56" />
-            <line x1="29" y1="54" x2="39" y2="60" />
-            <line x1="30" y1="58" x2="22" y2="66" />
-            <line x1="30" y1="60" x2="38" y2="68" />
-          </g>
-          <!-- reticle -->
-          <g stroke="#f4e8ce" stroke-width="0.8" fill="none">
-            <circle cx="104" cy="66" r="7" />
-            <line x1="94" y1="66" x2="98" y2="66" />
-            <line x1="110" y1="66" x2="114" y2="66" />
-          </g>
-          <text x="126" y="84" font-size="6" fill="#e8bd72" font-family="Georgia, serif">O₂</text>
-        </svg>
-        <div class="info">
-          <h2 id="ml-title"><span class="sr-only">Play </span>MUCK LIFE</h2>
-          <p id="ml-desc">
-            It&rsquo;s a dirty job. Somebody&rsquo;s gotta oxygenate it. Chase glowing oxygen
-            pools around growing cattail roots in marsh mud, then discover why growth matters
-            more than sunlight. Includes the endless O&#8322; RUSH mode.
-          </p>
-          <p class="how" id="ml-how">
-            Plays on computers (mouse, keyboard or gamepad) and on iPhone, iPad, and Android
-            (touch).
-          </p>
-          <span class="play" aria-hidden="true">Play</span>
-        </div>
+        <span class="art">
+          <img
+            src="./cards/muck-life.webp"
+            data-play="./cards/muck-life-play.webp"
+            width="760"
+            height="760"
+            loading="lazy"
+            alt="Cattail roots glowing with oxygen in dark marsh mud"
+          />
+        </span>
+        <span class="genre">Arcade</span>
+        <span class="info">
+          <span class="name" id="ml-title" role="heading" aria-level="2"
+            ><span class="sr-only">Play </span>MUCK LIFE</span
+          >
+          <span class="hook" aria-hidden="true"
+            >It’s a dirty job. Somebody’s gotta oxygenate it.</span
+          >
+          <span class="sr-only" id="ml-desc"
+            >It&rsquo;s a dirty job. Somebody&rsquo;s gotta oxygenate it. Chase
+            glowing oxygen pools around growing cattail roots in marsh mud, then
+            discover why growth matters more than sunlight. Includes the endless
+            O&#8322; RUSH mode.</span
+          >
+          <span class="sr-only" id="ml-how"
+            >Plays on computers (mouse, keyboard or gamepad) and on iPhone,
+            iPad, and Android (touch).</span
+          >
+          <span class="row" aria-hidden="true">
+            <span class="play">▶&ensp;Play</span>
+            <span class="note">Phone: sideways</span>
+          </span>
+        </span>
       </a>
     </main>
 
@@ -987,5 +635,34 @@
       Inspired by real research; gameplay simplifies the science.<br />
       © 2026 Minus 80 Studios. All rights reserved.
     </footer>
+    <script>
+      // Moving previews: only with a mouse or keyboard, never with reduced motion, and only
+      // downloaded when asked for.
+      const still = matchMedia("(prefers-reduced-motion: reduce)");
+      const mouse = matchMedia("(hover: hover)");
+      for (const card of document.querySelectorAll("a.game")) {
+        const img = card.querySelector("img");
+        const poster = img.src;
+        let wanted = false;
+        const play = () => {
+          if (still.matches) return;
+          wanted = true;
+          const clip = new Image();
+          clip.onload = () => wanted && (img.src = clip.src);
+          clip.src = img.dataset.play;
+        };
+        const stop = () => {
+          wanted = false;
+          img.src = poster;
+        };
+        card.addEventListener("mouseenter", () => mouse.matches && play());
+        card.addEventListener("mouseleave", stop);
+        card.addEventListener(
+          "focus",
+          () => card.matches(":focus-visible") && play(),
+        );
+        card.addEventListener("blur", stop);
+      }
+    </script>
   </body>
 </html>

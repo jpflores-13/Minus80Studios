@@ -53,6 +53,7 @@ jobs:
         run: |
           mkdir -p _site
           cp site/index.html _site/
+          cp -r site/cards _site/cards
           cp -r snail-assassin/dist _site/snail-assassin
           cp -r downstream/dist _site/downstream
           cp -r off-target/dist _site/off-target
