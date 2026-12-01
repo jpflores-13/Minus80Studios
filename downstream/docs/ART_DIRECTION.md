@@ -6,6 +6,9 @@ Bright, readable, and hopeful but honest. A living river worth protecting, with 
 
 ## Placeholder sprite specs (`src/scenes/BootScene.ts`, rendered ×3, nearest-neighbour)
 
+Since 2026-11-30 these keep their logical size but are drawn at 8x with a soft outline
+(`src/ui/hires.ts`), and each map is painted at run time (`src/render/land.ts`).
+
 | Key                           | Size (px)                   | Notes for commissioned art                                                  |
 | ----------------------------- | --------------------------- | --------------------------------------------------------------------------- |
 | bin                           | 8×10                        | Distinct green bin; placement pop animation                                 |
