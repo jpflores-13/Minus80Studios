@@ -25,6 +25,11 @@
 
 ## Phase 3: Finishing the current roster
 
+- [x] Playtest pass on all nine games (2026-11-30): playable tutorials, far less text, richer code-drawn
+      art, phone and touch fixes. The standard is `PLAYER_EXPERIENCE.md`.
+- [ ] Test on real phones, and with real screen readers (so far only emulated)
+- [ ] RIDGERUNNER.: sound (it is silent)
+
 - [ ] STARSTRUCK.: WORMAGEDDON endless mode, an achievements system, a character-select screen (the six
       characters currently play as unlockable variants, not something you choose from a menu)
 - HEIST. was archived on 2026-11-30 (playtest: too complicated). Its unfinished plans are in
