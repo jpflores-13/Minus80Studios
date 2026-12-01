@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 
 export const GAME_WIDTH = 1280;
 export const GAME_HEIGHT = 720;
-export const ZOOM = 1.4;
+export const ZOOM = 1.6;
 
 export const PALETTE = {
   forest: 0x213d32,
@@ -30,8 +30,7 @@ export function createGameConfig(
     width: GAME_WIDTH,
     height: GAME_HEIGHT,
     backgroundColor: PALETTE.charcoal,
-    pixelArt: true,
-    roundPixels: true,
+    antialias: true,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { gamepad: true },
     scene: scenes,

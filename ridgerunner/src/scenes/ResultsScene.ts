@@ -5,6 +5,7 @@ import { getLevel, LEVELS } from '../levels';
 import { drawBackdrop } from '../render/backdrop';
 import { score, type GameState } from '../systems/game';
 import { announce } from '../ui/announce';
+import { burst } from '../ui/fx';
 import { Menu } from '../ui/Menu';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 
@@ -38,22 +39,32 @@ export class ResultsScene extends Phaser.Scene {
               ? 'CAUGHT BY A GIANT SALAMANDER'
               : 'CAUGHT BY A GARTER SNAKE'
             : 'OUT OF TIME',
-      { ...TEXT_STYLES.title, color: won ? PALETTE.textGold : PALETTE.textTerracotta },
-    );
+      { ...TEXT_STYLES.title, color: won ? PALETTE.textGold : '#f0a070' },
+    ).setStroke('#14201a', 9);
     if (won)
       addCenteredText(this, 150, RANKS[stars - 1] ?? '', {
         ...TEXT_STYLES.hud,
         color: PALETTE.textGold,
-      });
+      }).setStroke('#14201a', 6);
     const lines = [
-      `Score               ${total}`,
-      `Distance in streams  ${Math.round(s.distanceStream)}px`,
-      `Distance overland    ${Math.round(s.distanceOverland)}px`,
-      `Watershed crossings  ${s.watershedCrossings}`,
-      `Moisture left        ${Math.round(s.moisture)}`,
-      `Time                 ${Math.floor(s.time)}s`,
+      `${total}`,
+      `Moisture ${Math.round(s.moisture)}   Time ${Math.floor(s.time)}s   Crossings ${s.watershedCrossings}`,
     ];
-    this.add.text(width / 2 - 220, 200, lines.join('\n'), { ...TEXT_STYLES.hud, lineSpacing: 10 });
+    if (won) {
+      addCenteredText(this, 206, '★'.repeat(stars) + '☆'.repeat(3 - stars), {
+        ...TEXT_STYLES.display,
+        fontSize: '56px',
+      }).setStroke('#14201a', 10);
+      burst(this, width / 2, 200, [PALETTE.gold, 0xfff0b8, 0x9fe0ee], 80, {
+        speed: 460,
+        life: 1200,
+      });
+    }
+    addCenteredText(this, 292, lines[0]!, { ...TEXT_STYLES.display, fontSize: '64px' }).setStroke(
+      '#14201a',
+      10,
+    );
+    addCenteredText(this, 356, lines[1]!, TEXT_STYLES.hud).setStroke('#14201a', 6);
 
     const again = () => this.scene.start('Level', { levelId: data.levelId, beyond: data.beyond });
     const next = data.beyond
@@ -74,7 +85,7 @@ export class ResultsScene extends Phaser.Scene {
         : []),
       { label: () => 'TITLE', action: () => this.scene.start('Title') },
     ];
-    const menu = new Menu(this, items, width / 2, 460, 420, 62, () => this.scene.start('Title'));
+    const menu = new Menu(this, items, width / 2, 440, 440, 74, () => this.scene.start('Title'));
     if (won && items.length > 2) menu.focus(1, false);
     this.input.keyboard?.on('keydown-R', again);
     announce(

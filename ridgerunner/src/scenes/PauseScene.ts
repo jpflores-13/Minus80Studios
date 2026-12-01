@@ -12,6 +12,7 @@ export class PauseScene extends Phaser.Scene {
     const { width, height } = this.scale;
     this.add.rectangle(0, 0, width, height, PALETTE.ink, 0.85).setOrigin(0);
     addCenteredText(this, height * 0.3, 'PAUSED', TEXT_STYLES.title);
+    this.input.keyboard?.on('keydown-P', () => resume());
     const resume = () => {
       this.scene.stop();
       this.scene.resume('Level');
@@ -21,7 +22,7 @@ export class PauseScene extends Phaser.Scene {
       [
         { label: () => 'RESUME', action: resume },
         {
-          label: () => 'RESTART',
+          label: () => 'RESTART (R)',
           action: () => {
             this.scene.stop();
             this.scene.stop('Level');
@@ -40,7 +41,7 @@ export class PauseScene extends Phaser.Scene {
       width / 2,
       height * 0.45,
       360,
-      60,
+      78,
       resume,
     );
   }

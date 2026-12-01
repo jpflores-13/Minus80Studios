@@ -1,41 +1,30 @@
 import Phaser from 'phaser';
 import { PALETTE } from '../config/gameConfig';
-import { progress } from '../config/progress';
+import { gradient, light, lightShafts, motes, vignette } from '../ui/fx';
+import { createRng } from '../utils/rng';
 
-// A painted scene behind every menu screen (Title, Intro, Level Select, Settings), instead of a
-// flat fill. Ridges, a tree line, and a stream band tie the backdrop to what the game is about.
-// All code-drawn, like the rest of src/render — load an image to replace it later.
+// The painted forest behind every menu: dusk sky, ridges, mist, layered firs and a stream.
 
-function hills(
-  g: Phaser.GameObjects.Graphics,
-  width: number,
-  baseY: number,
-  amp: number,
-  step: number,
-  color: number,
-  alpha: number,
-): void {
-  g.fillStyle(color, alpha);
-  g.beginPath();
-  g.moveTo(0, baseY);
-  for (let x = 0; x <= width; x += step) {
-    const y = baseY - amp * (0.5 + 0.5 * Math.sin(x * 0.013 + color * 1e-5));
-    g.lineTo(x, y);
+type C = CanvasRenderingContext2D;
+
+function fir(c: C, x: number, y: number, h: number, color: string): void {
+  c.fillStyle = color;
+  c.beginPath();
+  c.moveTo(x, y - h);
+  for (let i = 1; i <= 8; i++) {
+    const w = (h * 0.2 * i) / 8;
+    const ty = y - h + (h * i) / 8;
+    c.lineTo(x + w, ty);
+    c.lineTo(x + w * 0.55, ty - h * 0.02);
   }
-  g.lineTo(width, baseY + amp * 2);
-  g.lineTo(0, baseY + amp * 2);
-  g.closePath();
-  g.fillPath();
-}
-
-function fir(g: Phaser.GameObjects.Graphics, x: number, y: number, h: number, color: number): void {
-  g.fillStyle(color, 1);
-  for (let i = 0; i < 3; i++) {
-    const w = h * 0.45 * (1 - i * 0.22);
-    const ty = y - h + i * (h * 0.3);
-    g.fillTriangle(x - w / 2, ty + h * 0.32, x + w / 2, ty + h * 0.32, x, ty);
+  for (let i = 8; i >= 1; i--) {
+    const w = (h * 0.2 * i) / 8;
+    const ty = y - h + (h * i) / 8;
+    c.lineTo(x - w * 0.55, ty - h * 0.02);
+    c.lineTo(x - w, ty);
   }
-  g.fillRect(x - 2, y - 4, 4, 8);
+  c.closePath();
+  c.fill();
 }
 
 /** A soft layered glow: a cheap stand-in for a radial gradient using Graphics alone. */
@@ -46,67 +35,111 @@ export function halo(
   r: number,
   color: number,
 ): void {
-  for (let i = 5; i > 0; i--) g.fillStyle(color, 0.05 * (6 - i)).fillCircle(x, y, (r * i) / 5);
+  for (let i = 8; i > 0; i--) g.fillStyle(color, 0.03 * (9 - i)).fillCircle(x, y, (r * i) / 8);
 }
 
-/** Paints a layered landscape into the given scene at depth -10..-5, behind everything else. */
+/** Paints the forest into the given scene at depth -20..-9, behind everything else. */
 export function drawBackdrop(scene: Phaser.Scene): void {
   const { width, height } = scene.scale;
-  const sky = scene.add.graphics().setDepth(-10);
-  sky.fillGradientStyle(0x0f1a16, 0x0f1a16, PALETTE.forest, PALETTE.forest, 1);
-  sky.fillRect(0, 0, width, height);
-
-  const far = scene.add.graphics().setDepth(-9);
-  hills(far, width, height * 0.52, 46, 24, PALETTE.slate, 0.55);
-  const near = scene.add.graphics().setDepth(-8);
-  hills(near, width, height * 0.62, 60, 18, 0x1c3328, 0.85);
-
-  const trees = scene.add.graphics().setDepth(-7);
-  const rng = (seed: number) => {
-    const s = Math.sin(seed * 12.9898) * 43758.5453;
-    return s - Math.floor(s);
-  };
-  for (let i = 0, x = -10; x < width + 10; i++) {
-    const h = 70 + rng(i) * 60;
-    fir(trees, x, height * 0.66 + rng(i + 50) * 14, h, i % 3 === 0 ? 0x16271e : 0x1e3a2c);
-    x += 26 + rng(i + 100) * 30;
+  gradient(scene, 'dusk', [
+    [0, 0x16283c],
+    [0.35, 0x3e5a62],
+    [0.58, 0xd9a76c],
+    [0.7, 0x54684e],
+    [1, 0x0c1812],
+  ]).setDepth(-20);
+  const key = `forest-${width}`;
+  if (!scene.textures.exists(key)) {
+    const tex = scene.textures.createCanvas(key, width, height)!;
+    const c = tex.context;
+    const rng = createRng(11);
+    const ridge = (y: number, amp: number, f: number, color: string) => {
+      c.fillStyle = color;
+      c.beginPath();
+      c.moveTo(0, height);
+      for (let x = 0; x <= width; x += 8)
+        c.lineTo(
+          x,
+          y - amp * (Math.sin(x * f) * 0.5 + Math.sin(x * f * 2.7 + 1) * 0.3) - rng.next() * 2,
+        );
+      c.lineTo(width, height);
+      c.closePath();
+      c.fill();
+    };
+    const mist = (y: number, a: number) => {
+      const g = c.createLinearGradient(0, y - 50, 0, y + 60);
+      g.addColorStop(0, 'rgba(255,222,176,0)');
+      g.addColorStop(0.5, `rgba(255,222,176,${a})`);
+      g.addColorStop(1, 'rgba(255,222,176,0)');
+      c.fillStyle = g;
+      c.fillRect(0, y - 50, width, 110);
+    };
+    ridge(height * 0.48, 80, 0.006, '#5b6f74');
+    mist(height * 0.52, 0.35);
+    ridge(height * 0.55, 60, 0.009, '#3f5a58');
+    mist(height * 0.6, 0.3);
+    for (let x = -20; x < width + 20; x += rng.range(13, 24))
+      fir(c, x, height * 0.67 + rng.range(-8, 8), rng.range(70, 130), '#2b4a42');
+    mist(height * 0.68, 0.25);
+    for (let x = -20; x < width + 20; x += rng.range(24, 46))
+      fir(c, x, height * 0.77 + rng.range(-8, 8), rng.range(110, 210), '#193529');
+    c.fillStyle = '#12271c';
+    c.fillRect(0, height * 0.765, width, height);
+    // The stream, winding toward the viewer.
+    const water = c.createLinearGradient(0, height * 0.78, 0, height);
+    water.addColorStop(0, '#e0b98a');
+    water.addColorStop(0.25, '#6fa9b4');
+    water.addColorStop(1, '#245a70');
+    c.fillStyle = water;
+    c.beginPath();
+    c.moveTo(width * 0.52, height * 0.765);
+    c.bezierCurveTo(width * 0.7, height * 0.84, width * 0.2, height * 0.86, width * 0.12, height);
+    c.lineTo(width * 0.72, height);
+    c.bezierCurveTo(
+      width * 0.6,
+      height * 0.88,
+      width * 0.86,
+      height * 0.84,
+      width * 0.545,
+      height * 0.765,
+    );
+    c.closePath();
+    c.fill();
+    for (let i = 0; i < 60; i++) {
+      c.strokeStyle = `rgba(240,250,250,${rng.range(0.1, 0.4)})`;
+      c.lineWidth = rng.range(1, 2.5);
+      const y = rng.range(height * 0.82, height);
+      const x = rng.range(width * 0.28, width * 0.6);
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + rng.range(14, 60), y - 1);
+      c.stroke();
+    }
+    for (let i = 0; i < 90; i++) {
+      const left = i % 2 === 0;
+      const x = left ? rng.range(0, width * 0.2) : rng.range(width * 0.72, width);
+      const y = rng.range(height * 0.86, height + 10);
+      c.strokeStyle = ['#3f7a4a', '#2d5c3a', '#5c9456'][i % 3]!;
+      c.lineWidth = 2;
+      for (let k = -3; k <= 3; k++) {
+        c.beginPath();
+        c.moveTo(x, y);
+        c.quadraticCurveTo(x + k * 7, y - 26, x + k * 13, y - 16 - (3 - Math.abs(k)) * 5);
+        c.stroke();
+      }
+    }
+    for (const [x, h] of [
+      [0.02, 640],
+      [0.1, 480],
+      [0.92, 520],
+      [0.99, 700],
+    ] as const)
+      fir(c, width * x, height * 0.99, h, '#0b1a13');
+    tex.refresh();
   }
-
-  // The stream: what the whole game is about, so it gets a visible band of its own.
-  const stream = scene.add.graphics().setDepth(-6);
-  stream.fillStyle(PALETTE.stream, 0.9);
-  stream.beginPath();
-  stream.moveTo(0, height * 0.86);
-  stream.lineTo(width, height * 0.78);
-  stream.lineTo(width, height * 0.92);
-  stream.lineTo(0, height);
-  stream.closePath();
-  stream.fillPath();
-  stream.lineStyle(2, 0xcfe6ea, 0.35);
-  for (let i = 0; i < 5; i++) {
-    const y0 = height * 0.82 + i * 7;
-    stream.lineBetween(width * 0.05, y0, width * 0.95, y0 - height * 0.03);
-  }
-
-  const floor = scene.add.graphics().setDepth(-5);
-  floor.fillStyle(PALETTE.ink, 1);
-  floor.fillRect(0, height * 0.94, width, height * 0.06);
-
-  if (progress().reducedEffects) return;
-  // Fireflies: a handful of warm motes drifting slowly upward, fading in and out.
-  for (let i = 0; i < 9; i++) {
-    const x = 40 + rng(i + 300) * (width - 80);
-    const y = height * 0.35 + rng(i + 400) * height * 0.5;
-    const dot = scene.add.circle(x, y, 2 + rng(i + 500) * 1.5, PALETTE.gold, 0.8).setDepth(-4);
-    scene.tweens.add({
-      targets: dot,
-      y: y - 30 - rng(i + 600) * 40,
-      alpha: 0,
-      duration: 3200 + rng(i + 700) * 2600,
-      delay: rng(i + 800) * 2000,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-      onRepeat: () => dot.setPosition(x, y).setAlpha(0.8),
-    });
-  }
+  scene.add.image(0, 0, key).setOrigin(0).setDepth(-19);
+  light(scene, width * 0.5, height * 0.56, 0xffc27a, 380, 0.45).setDepth(-18);
+  lightShafts(scene, 0xffe2a8, 4, 0.1, height, -17);
+  motes(scene, { color: [PALETTE.gold, 0xfff0b8], count: 44, depth: -16, scale: [0.15, 0.45] });
+  vignette(scene, 0x050c09, 0.8, -15);
 }

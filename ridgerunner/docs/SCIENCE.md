@@ -97,7 +97,7 @@ just before it lands. In-game text only names them; it makes no predation claims
 
 ## Backdrop / set-dressing notes
 
-Added when each level's visual environment (`src/render/art.ts`'s biome-specific tile art,
+Added when each level's visual environment (now painted by `src/render/valley.ts`,
 selected in `src/levels/*.ts` via `biome`) was grounded in a real Pacific Northwest setting
 instead of one undifferentiated forest look. This section covers decoration only — terrain
 _rules_ (moisture rates, speed) stay gameplay fiction either way, as stated above.

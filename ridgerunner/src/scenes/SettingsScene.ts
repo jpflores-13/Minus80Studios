@@ -15,7 +15,7 @@ export class SettingsScene extends Phaser.Scene {
   create(): void {
     this.cameras.main.setBackgroundColor(PALETTE.forest);
     drawBackdrop(this);
-    const { width, height } = this.scale;
+    const { width } = this.scale;
     addCenteredText(this, 70, 'SETTINGS & ACCESSIBILITY', TEXT_STYLES.title);
     this.menu = new Menu(
       this,
@@ -43,14 +43,18 @@ export class SettingsScene extends Phaser.Scene {
             this.menu.refresh();
           },
         },
+        {
+          label: () => 'CONTROLS',
+          help: 'Walk: WASD, arrows or drag. Raise tail: Space, E or TAIL. Pause: Esc or P. Restart: R. Gamepad: stick, A.',
+          action: () => undefined,
+        },
         { label: () => 'BACK', action: () => this.scene.start('Title') },
       ],
       width / 2,
       180,
       560,
-      62,
+      80,
       () => this.scene.start('Title'),
     );
-    addCenteredText(this, height - 30, 'Arrows choose · Enter toggle · Esc back', TEXT_STYLES.hint);
   }
 }

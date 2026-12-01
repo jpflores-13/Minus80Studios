@@ -22,7 +22,8 @@ export class Button {
       .rectangle(x, y, w, h, color)
       .setStrokeStyle(3, PALETTE.gold)
       .setDepth(50)
-      .setScrollFactor(0);
+      .setScrollFactor(0)
+      .setRounded(Math.min(18, h / 3));
     this.label = scene.add
       .text(x, y, text, { ...TEXT_STYLES.body, align: 'center' })
       .setOrigin(0.5)
@@ -44,7 +45,7 @@ export class Button {
   }
 
   setFocus(on: boolean): this {
-    this.bg.setStrokeStyle(on ? 5 : 3, PALETTE.gold);
+    this.bg.setStrokeStyle(on ? 6 : 3, on ? PALETTE.cream : PALETTE.gold);
     return this;
   }
 
@@ -52,6 +53,12 @@ export class Button {
     this.enabled = enabled;
     this.bg.setAlpha(enabled ? 1 : 0.4);
     this.label.setAlpha(enabled ? 1 : 0.6);
+    return this;
+  }
+
+  setVisible(v: boolean): this {
+    this.bg.setVisible(v);
+    this.label.setVisible(v);
     return this;
   }
 

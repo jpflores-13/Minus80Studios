@@ -2,8 +2,9 @@ import Phaser from 'phaser';
 import { PALETTE, ZOOM } from '../config/gameConfig';
 import { progress } from '../config/progress';
 import { getLevel } from '../levels';
-import { biomeTileKey, MOSS_ORIGIN_X, tileVariant } from '../render/art';
+import { MOSS_ORIGIN_X, WALK_FRAMES } from '../render/art';
 import { halo } from '../render/backdrop';
+import { paintValley } from '../render/valley';
 import { generateLevel } from '../systems/procedural';
 import {
   createGame,
@@ -16,18 +17,18 @@ import {
   type GameState,
   type Input,
 } from '../systems/game';
-import { TILE } from '../systems/network';
+import { tileAt, TILE } from '../systems/network';
 import { announce } from '../ui/announce';
+import { shouldPlayTutorial, startCoach } from '../ui/Coach';
+import { bob, burst, light, lightShafts, motes, ring, shake } from '../ui/fx';
 
-const TILE_TEXTURES: Record<string, string> = {
-  log: 'tile-log',
-  barrier: 'tile-barrier',
+/** Drag input (the HUD draws the stick) and the HUD's TAIL button. */
+export const touchInput = {
+  dx: 0,
+  dy: 0,
+  defend: false,
+  stick: null as { id: number; x: number; y: number } | null,
 };
-/** These kinds have two stable-by-position variants, picked by tileVariant(). */
-const VARIED_KINDS = new Set(['floor', 'moss', 'clearing']);
-
-/** Touch input shared with the HUD's on-screen stick. */
-export const touchInput = { dx: 0, dy: 0, defend: false };
 
 const STEP = 1 / 60;
 
@@ -38,11 +39,12 @@ export class LevelScene extends Phaser.Scene {
   levelId = 'level-1';
   beyond = false;
   private acc = 0;
-  private tiles: Phaser.GameObjects.Image[] = [];
+  private flowFx!: Phaser.GameObjects.Graphics;
+  private neighbour!: Phaser.GameObjects.Image;
+  /** The tutorial is running: the clock and the dens wait. */
+  teaching = false;
   private moss!: Phaser.GameObjects.Image;
-  private vignette!: Phaser.GameObjects.Image;
   private rainFx!: Phaser.GameObjects.Graphics;
-  private moteFx!: Phaser.GameObjects.Graphics;
   private haloFx!: Phaser.GameObjects.Graphics;
   private destMarker!: Phaser.GameObjects.Graphics;
   private denFx!: Phaser.GameObjects.Graphics;
@@ -52,6 +54,7 @@ export class LevelScene extends Phaser.Scene {
   /** Set by a tail-raise key press, consumed by the next game step. */
   private defendPressed = false;
   private tailFx!: Phaser.GameObjects.Graphics;
+  private lastRipple = 0;
   private ended = false;
 
   constructor() {
@@ -66,35 +69,47 @@ export class LevelScene extends Phaser.Scene {
       : getLevel(this.levelId);
     this.state = createGame(level, progress().easyMode);
     this.acc = 0;
+    this.teaching = false;
+    this.lastRipple = 0;
+    Object.assign(touchInput, { dx: 0, dy: 0, defend: false, stick: null });
     this.ended = false;
     this.defendPressed = false;
-    this.tiles = [];
     const s = this.state;
     const cam = this.cameras.main;
     cam
       .setBackgroundColor(PALETTE.ink)
       .setZoom(ZOOM)
-      .setBounds(0, 0, s.land.cols * TILE, s.land.rows * TILE)
-      .setRoundPixels(true);
+      .setBounds(0, 0, s.land.cols * TILE, s.land.rows * TILE);
 
-    for (let ty = 0; ty < s.land.rows; ty++)
-      for (let tx = 0; tx < s.land.cols; tx++) {
-        const kind = s.land.tiles[ty * s.land.cols + tx] ?? 'floor';
-        this.tiles.push(
-          this.add
-            .image(tx * TILE, ty * TILE, this.tileKey(kind, tx, ty))
-            .setOrigin(0)
-            .setDepth(0),
-        );
-      }
+    paintValley(this, s.land, level.biome, level.number * 31 + 5);
+    this.flowFx = this.add.graphics().setDepth(1);
+    const goal = {
+      x: s.land.destination.tx * TILE + TILE / 2,
+      y: s.land.destination.ty * TILE + TILE / 2,
+    };
+    light(this, goal.x, goal.y, PALETTE.gold, 90, 0.55).setDepth(1);
+    this.neighbour = this.add
+      .image(goal.x, goal.y, 'moss-0')
+      .setTint(0xffd98a)
+      .setDepth(3)
+      .setRotation(Math.PI);
+    bob(this, this.neighbour, 4, 900);
+    lightShafts(this, 0xfff0b8, 4, 0.08, this.scale.height, 6);
+    motes(this, {
+      color: [PALETTE.gold, 0xf5ffd0],
+      count: 60,
+      scale: [0.1, 0.3],
+      area: { x: 0, y: 0, w: s.land.cols * TILE, h: s.land.rows * TILE },
+      depth: 5,
+    });
     this.destMarker = this.add.graphics().setDepth(1);
     this.denFx = this.add.graphics().setDepth(2);
     this.denAlerts = s.land.dens.map((_, i) => {
       const c = denCentre(s, i);
       return this.add
         .text(c.x, c.y - 22, '!', {
-          fontFamily: 'monospace',
-          fontSize: '20px',
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '30px',
           fontStyle: 'bold',
           color: PALETTE.textTerracotta,
           stroke: '#14201a',
@@ -108,10 +123,9 @@ export class LevelScene extends Phaser.Scene {
     this.moss = this.add
       .image(s.moss.x, s.moss.y, 'moss-0')
       .setDepth(4)
-      .setOrigin(MOSS_ORIGIN_X, 0.5);
+      .setOrigin(MOSS_ORIGIN_X, 0.5)
+      .setScale(1.3);
     this.tailFx = this.add.graphics().setDepth(5);
-    this.moteFx = this.add.graphics().setDepth(5);
-    this.vignette = this.add.image(0, 0, 'vignette').setDepth(6).setScale(2.2);
     this.rainFx = this.add.graphics().setDepth(7).setScrollFactor(0);
     cam.startFollow(this.moss, true, 0.12, 0.12);
 
@@ -135,11 +149,33 @@ export class LevelScene extends Phaser.Scene {
       kb.on('keydown-P', () => this.pause());
       kb.on('keydown-R', () => this.scene.restart({ levelId: this.levelId, beyond: this.beyond }));
     }
+    // One finger (or the mouse) steers; the others stay free for TAIL.
+    this.input.addPointer(2);
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (!touchInput.stick && p.x < this.scale.width * 0.7)
+        touchInput.stick = { id: p.id, x: p.x, y: p.y };
+    });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      const stick = touchInput.stick;
+      if (!stick || stick.id !== p.id || !p.isDown) return;
+      const dx = p.x - stick.x;
+      const dy = p.y - stick.y;
+      const d = Math.hypot(dx, dy);
+      touchInput.dx = d > 8 ? dx / Math.max(50, d) : 0;
+      touchInput.dy = d > 8 ? dy / Math.max(50, d) : 0;
+    });
+    const release = (p: Phaser.Input.Pointer) => {
+      if (touchInput.stick?.id !== p.id) return;
+      Object.assign(touchInput, { dx: 0, dy: 0, stick: null });
+    };
+    this.input.on('pointerup', release);
+    this.input.on('pointerupoutside', release);
     this.scene.launch('Hud', { level: this });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scene.stop('Hud');
       this.input.keyboard?.removeAllListeners();
     });
+    this.maybeTutorial();
     const denNote = s.land.dens.length
       ? ' Predators strike in a steady rhythm: wait for one to settle, then slip past. Press SPACE or E to raise your tail and fend off a strike.'
       : '';
@@ -148,23 +184,101 @@ export class LevelScene extends Phaser.Scene {
     );
   }
 
+  get reducedMotion(): boolean {
+    return progress().reducedEffects;
+  }
+
   pause(): void {
     if (this.state.status !== 'playing') return;
     this.scene.pause();
     this.scene.launch('Pause', { levelId: this.levelId, beyond: this.beyond });
   }
 
-  /** Which texture a tile should show: an animated frame for water, a stable variant for
-   * floor/moss/clearing (so the ground doesn't look like one tile stamped over and over), or
-   * the plain texture for everything else. */
-  private tileKey(kind: string, tx: number, ty: number, time = 0): string {
-    if (kind === 'stream')
-      return Math.floor(time / 500) % 2 === 0 ? 'tile-stream' : 'tile-stream-1';
-    if (VARIED_KINDS.has(kind)) {
-      const base = biomeTileKey(kind as 'floor' | 'moss' | 'clearing', this.state.level.biome);
-      return tileVariant(base, tx, ty, 2);
-    }
-    return TILE_TEXTURES[kind] ?? 'tile-floor';
+  /** Level 1: move, drink, follow the stream. First level with predators: the tail raise.
+   * The clock and the dens wait, and Moss cannot dry out. */
+  private maybeTutorial(): void {
+    const s = this.state;
+    const lesson = this.beyond
+      ? null
+      : this.levelId === 'level-1'
+        ? 'basics'
+        : s.land.dens.length
+          ? 'tail'
+          : null;
+    if (!lesson || !shouldPlayTutorial(lesson)) return;
+    this.teaching = true;
+    const from = { x: s.moss.x, y: s.moss.y };
+    let wet = 0;
+    const water = () => {
+      let best: { x: number; y: number; r: number } | null = null;
+      let near = Infinity;
+      s.land.tiles.forEach((t, i) => {
+        if (t !== 'stream') return;
+        const x = (i % s.land.cols) * TILE + TILE / 2;
+        const y = Math.floor(i / s.land.cols) * TILE + TILE / 2;
+        const d = Math.hypot(x - s.moss.x, y - s.moss.y);
+        if (d > 70 && d < near) {
+          near = d;
+          best = { x, y, r: 18 };
+        }
+      });
+      return best;
+    };
+    const steps =
+      lesson === 'basics'
+        ? [
+            {
+              text: { touch: 'Drag to walk', keys: 'Walk: arrows or WASD', pad: 'Walk: stick' },
+              done: () => Math.hypot(s.moss.x - from.x, s.moss.y - from.y) > 36,
+            },
+            {
+              text: 'Water refills you. Land dries you out',
+              target: () => ({ x: 170, y: 42, r: 30, screen: true }),
+              done: () => {
+                const onWater = tileAt(
+                  s.land,
+                  Math.floor(s.moss.x / TILE),
+                  Math.floor(s.moss.y / TILE),
+                );
+                wet += onWater === 'stream' ? 1 : 0;
+                return wet > 60;
+              },
+            },
+            {
+              text: 'Follow the stream',
+              target: water,
+              done: () => s.distanceStream > 260,
+            },
+          ]
+        : [
+            {
+              text: {
+                touch: 'Tap TAIL to scare predators',
+                keys: 'SPACE: scare predators',
+                pad: 'A: scare predators',
+              },
+              done: () => defending(s),
+            },
+            {
+              text: 'Use it when you see "!"',
+              done: () => s.defence.timer <= 0 && s.defence.cooldown < 2.4,
+            },
+          ];
+    startCoach(this, {
+      id: lesson,
+      steps,
+      skipAt: { x: this.scale.width - 20, y: 96 },
+      onEnd: () => {
+        this.teaching = false;
+        this.resetRun();
+        this.events.emit('banner');
+      },
+    });
+  }
+
+  private resetRun(): void {
+    this.state.time = 0;
+    this.state.moisture = Math.max(this.state.moisture, 70);
   }
 
   private readInput(): Input {
@@ -186,15 +300,16 @@ export class LevelScene extends Phaser.Scene {
     return { dx, dy, defend };
   }
 
-  override update(time: number): void {
+  override update(time: number, delta: number): void {
     const s = this.state;
     const reduced = progress().reducedEffects;
     if (s.status === 'playing') {
-      this.acc += 1 / 60;
+      this.acc += Math.min(delta, 100) / 1000;
       const input = this.readInput();
       while (this.acc >= STEP && s.status === 'playing') {
         this.acc -= STEP;
         this.handle(stepGame(s, input, STEP));
+        if (this.teaching) this.resetRun();
         input.defend = false; // a press counts once, not once per sub-step
       }
     } else if (!this.ended) {
@@ -204,44 +319,31 @@ export class LevelScene extends Phaser.Scene {
       );
     }
 
-    for (let i = 0; i < s.land.tiles.length; i++) {
-      const img = this.tiles[i];
-      const kind = s.land.tiles[i];
-      if (img && kind) {
-        const key = this.tileKey(kind, i % s.land.cols, Math.floor(i / s.land.cols), time);
-        if (img.texture.key !== key) img.setTexture(key);
-      }
-    }
+    this.drawFlow(time, reduced);
     this.moss
       .setPosition(s.moss.x, s.moss.y)
-      .setRotation(s.moss.heading)
-      .setTexture(`moss-${s.moss.moving && !reduced ? Math.floor(time / 160) % 2 : 0}`);
-    this.vignette.setPosition(s.moss.x, s.moss.y);
+      .setRotation(
+        reduced
+          ? s.moss.heading
+          : Phaser.Math.Angle.RotateTo(this.moss.rotation, s.moss.heading, 0.2),
+      )
+      .setTexture(`moss-${s.moss.moving && !reduced ? Math.floor(time / 110) % WALK_FRAMES : 0}`);
     this.drawTail(time, reduced);
 
     this.haloFx.clear();
     if (!reduced)
-      halo(this.haloFx, s.moss.x, s.moss.y, 34 + Math.sin(time / 260) * 4, PALETTE.gold);
+      halo(this.haloFx, s.moss.x, s.moss.y, 46 + Math.sin(time / 260) * 4, PALETTE.gold);
 
-    this.moteFx.clear();
-    if (!s.raining && !reduced) {
-      const cam = this.cameras.main;
-      const cx = cam.midPoint.x;
-      const cy = cam.midPoint.y;
-      const spread = 460;
-      for (let i = 0; i < 12; i++) {
-        const x = cx + (((i * 137.2 + time / 40) % spread) - spread / 2);
-        const y =
-          cy +
-          Math.sin(time / 900 + i) * 70 +
-          (((i * 71.9 - time / 28) % spread) - spread / 2) * 0.6;
-        const a = 0.25 + 0.3 * Math.sin(time / 520 + i * 2);
-        this.moteFx.fillStyle(PALETTE.gold, Math.max(0, a)).fillCircle(x, y, 1.6);
-      }
+    // wet footprints: ripples while swimming
+    const onWater =
+      tileAt(s.land, Math.floor(s.moss.x / TILE), Math.floor(s.moss.y / TILE)) === 'stream';
+    if (onWater && s.moss.moving && time - this.lastRipple > 320) {
+      this.lastRipple = time;
+      if (!reduced) ring(this, s.moss.x, s.moss.y, 0xd8f4f8, 16, 2);
     }
 
     this.destMarker.clear();
-    const pulse = reduced ? 6 : 6 + Math.sin(time / 180) * 2;
+    const pulse = reduced ? 26 : 26 + Math.sin(time / 220) * 4;
     const dest = s.land.destination;
     this.destMarker
       .lineStyle(2, PALETTE.gold, 0.9)
@@ -252,12 +354,65 @@ export class LevelScene extends Phaser.Scene {
     this.rainFx.clear();
     if (s.raining && !reduced) {
       const { width, height } = this.scale;
-      for (let i = 0; i < 40; i++) {
-        const x = (i * 97 + time / 3) % width;
-        const y = (i * 53 + time / 1.5) % height;
-        this.rainFx.fillStyle(0x9fc8d8, 0.3).fillRect(x, y, 2, 8);
+      this.rainFx.fillStyle(0x1c3444, 0.28).fillRect(-width, -height, width * 3, height * 3);
+      this.rainFx.lineStyle(2, 0xcfeaf4, 0.45);
+      for (let i = 0; i < 110; i++) {
+        const x = (i * 97 + time / 6) % width;
+        const y = (i * 53 + time * 0.9) % height;
+        this.rainFx.lineBetween(x, y, x - 3, y + 16);
+      }
+      const view = this.cameras.main.worldView;
+      for (let i = 0; i < 14; i++) {
+        const t = ((time / 700 + i * 0.37) % 1) * 1;
+        const n = Math.floor(time / 700 + i * 0.37) * 31 + i * 71;
+        this.haloFx
+          .lineStyle(1, 0xd8f4f8, 0.6 * (1 - t))
+          .strokeEllipse(
+            view.x + ((n * 137) % view.width),
+            view.y + ((n * 83) % view.height),
+            14 * t,
+            8 * t,
+          );
       }
     }
+  }
+
+  /** Glints sliding down the streams. */
+  private drawFlow(time: number, reduced: boolean): void {
+    const g = this.flowFx.clear();
+    const { land } = this.state;
+    const view = this.cameras.main.worldView;
+    const x0 = Math.max(0, Math.floor(view.x / TILE));
+    const y0 = Math.max(0, Math.floor(view.y / TILE));
+    const x1 = Math.min(land.cols - 1, Math.ceil(view.right / TILE));
+    const y1 = Math.min(land.rows - 1, Math.ceil(view.bottom / TILE));
+    for (let ty = y0; ty <= y1; ty++)
+      for (let tx = x0; tx <= x1; tx++) {
+        if (tileAt(land, tx, ty) !== 'stream') continue;
+        const across =
+          tileAt(land, tx + 1, ty) === 'stream' || tileAt(land, tx - 1, ty) === 'stream';
+        for (let k = 0; k < 2; k++) {
+          const seed = tx * 13 + ty * 29 + k * 17;
+          const t = reduced ? (seed % 10) / 10 : (time / 1500 + seed * 0.137) % 1;
+          const along = t * TILE;
+          const off = 9 + ((seed * 7) % 14);
+          g.lineStyle(1.4, 0xe6fafc, 0.6 * Math.sin(t * Math.PI));
+          if (across)
+            g.lineBetween(
+              tx * TILE + along - 4,
+              ty * TILE + off,
+              tx * TILE + along + 4,
+              ty * TILE + off,
+            );
+          else
+            g.lineBetween(
+              tx * TILE + off,
+              ty * TILE + along - 4,
+              tx * TILE + off,
+              ty * TILE + along + 4,
+            );
+        }
+      }
   }
 
   /** The tail-raise pose: a raised, curling tail over Moss plus a ring, so it reads without
@@ -295,24 +450,54 @@ export class LevelScene extends Phaser.Scene {
       const mark = giant ? 0x8a7a5a : 0xd8c25a;
       g.lineStyle(1, PALETTE.terracotta, phase === 'rest' ? 0.35 : 0.9);
       g.strokeCircle(c.x, c.y, reach);
+      if (phase === 'warn')
+        g.fillStyle(0xffb25c, 0.16 + (reduced ? 0 : Math.sin(time / 60) * 0.06)).fillCircle(
+          c.x,
+          c.y,
+          reach,
+        );
       const lift = phase === 'warn' ? 3 + (reduced ? 0 : Math.sin(time / 50) * 1.5) : 0;
       if (giant) {
-        // a broad mottled body just under the surface
-        g.fillStyle(body, phase === 'rest' ? 0.55 : 0.85).fillEllipse(c.x, c.y, 30, 18);
-        g.fillStyle(mark, 0.6)
-          .fillCircle(c.x - 6, c.y - 2, 2.5)
-          .fillCircle(c.x + 5, c.y + 3, 2);
+        // a broad mottled body just under the surface, seen from above
+        g.fillStyle(0x0a2230, 0.5).fillEllipse(c.x, c.y + 3, 46, 26);
+        g.fillStyle(body, phase === 'rest' ? 0.6 : 0.95);
+        g.fillEllipse(c.x, c.y, 38, 19);
+        g.fillEllipse(c.x - 20, c.y + 2, 18, 8);
+        for (const [lx, ly] of [
+          [-9, -10],
+          [9, -10],
+          [-9, 10],
+          [9, 10],
+        ] as const)
+          g.fillCircle(c.x + lx, c.y + ly, 3.4);
+        g.fillStyle(mark, 0.7);
+        for (const [mx, my, mr] of [
+          [-12, -2, 2.2],
+          [-6, 4, 2.6],
+          [0, -4, 2.4],
+          [6, 3, 2.2],
+          [11, -2, 1.8],
+        ] as const)
+          g.fillCircle(c.x + mx, c.y + my, mr);
         if (phase === 'warn' && !reduced)
-          for (let b = 0; b < 3; b++)
-            g.lineStyle(1, PALETTE.cream, 0.7).strokeCircle(
-              c.x - 8 + b * 8,
-              c.y - 10 - ((time / 12 + b * 7) % 10),
-              1.8,
+          for (let b = 0; b < 4; b++)
+            g.lineStyle(1.4, PALETTE.cream, 0.8).strokeCircle(
+              c.x - 12 + b * 8,
+              c.y - 12 - ((time / 12 + b * 7) % 12),
+              2.4,
             );
       } else {
-        g.fillStyle(PALETTE.ink, 0.8).fillCircle(c.x, c.y, 11);
-        g.lineStyle(5, body, 1).strokeCircle(c.x, c.y - lift, 8);
-        g.lineStyle(1.5, mark, 0.9).strokeCircle(c.x, c.y - lift, 8);
+        // a burrow mouth, with the snake coiled in it
+        g.fillStyle(0x4b3320, 1).fillCircle(c.x, c.y, 19);
+        g.fillStyle(0x0d0906, 1).fillCircle(c.x, c.y, 15);
+        for (const [rr, ry] of [
+          [11, 0],
+          [7, 1],
+          [3.2, 2],
+        ] as const) {
+          g.lineStyle(5.4, body, 1).strokeCircle(c.x, c.y - lift * (1 - rr / 14) + ry, rr);
+          g.lineStyle(1.4, mark, 0.95).strokeCircle(c.x, c.y - lift * (1 - rr / 14) + ry, rr);
+        }
       }
       const alert = this.denAlerts[i];
       alert?.setVisible(phase === 'warn');
@@ -321,7 +506,7 @@ export class LevelScene extends Phaser.Scene {
       let hy = giant ? c.y - 2 : c.y - 9 - lift * 2;
       const deterred = s.time < (s.denDeterredUntil[i] ?? -1);
       if (phase === 'strike') {
-        g.fillStyle(PALETTE.terracotta, deterred ? 0.1 : 0.28).fillCircle(c.x, c.y, reach);
+        g.fillStyle(0xff6a3c, deterred ? 0.1 : 0.3).fillCircle(c.x, c.y, reach);
         const a = Math.atan2(s.moss.y - c.y, s.moss.x - c.x);
         const out = Math.min(1, into / 0.12) * reach * (deterred ? 0.45 : 1);
         hx = c.x + Math.cos(a) * out;
@@ -329,16 +514,27 @@ export class LevelScene extends Phaser.Scene {
         g.lineStyle(giant ? 10 : 6, body, 1).lineBetween(c.x, c.y, hx, hy);
         g.lineStyle(1.5, mark, 0.9).lineBetween(c.x, c.y, hx, hy);
       }
-      g.fillStyle(body, 1).fillCircle(hx, hy, giant ? 8 : 5);
-      g.fillStyle(PALETTE.cream, 1).fillCircle(hx + 1.5, hy - 1.5, giant ? 1.8 : 1.2);
-      if (giant) g.fillStyle(PALETTE.cream, 1).fillCircle(hx - 2.5, hy - 1.5, 1.8);
+      g.fillStyle(body, 1).fillEllipse(hx, hy, giant ? 22 : 13, giant ? 17 : 10);
+      g.fillStyle(mark, 0.8).fillEllipse(hx, hy + 1, giant ? 9 : 5, 2);
+      g.fillStyle(PALETTE.cream, 1).fillCircle(hx + (giant ? 5 : 3), hy - 2.5, giant ? 2.6 : 1.9);
+      g.fillStyle(PALETTE.cream, 1).fillCircle(hx - (giant ? 5 : 3), hy - 2.5, giant ? 2.6 : 1.9);
+      g.fillStyle(0x0d0906, 1)
+        .fillCircle(hx + (giant ? 5 : 3), hy - 2.5, giant ? 1.2 : 0.9)
+        .fillCircle(hx - (giant ? 5 : 3), hy - 2.5, giant ? 1.2 : 0.9);
     });
   }
 
+  /** A short line the HUD shows for a moment. */
+  toast(text: string): void {
+    this.events.emit('toast', text);
+  }
+
   private handle(events: GameEvent[]): void {
+    const s = this.state;
     for (const e of events) {
       switch (e.type) {
         case 'rainStart':
+          this.toast('Rain!');
           announce('Rain begins. The ground gives up its moisture more slowly now.');
           break;
         case 'rainEnd':
@@ -346,13 +542,20 @@ export class LevelScene extends Phaser.Scene {
           break;
         case 'crossing':
           announce('A new stream, one Moss has never swum before.');
-          this.events.emit('crossing');
+          this.toast('New stream!');
+          ring(this, s.moss.x, s.moss.y, PALETTE.stream, 70);
+          burst(this, s.moss.x, s.moss.y, [0x9fe0ee, 0xffffff], 34, { scale: 0.5 });
           break;
         case 'dry':
           announce('Too dry to go on.');
           break;
         case 'won':
           announce('Moss has found a way across.');
+          ring(this, s.moss.x, s.moss.y, PALETTE.gold, 110);
+          burst(this, s.moss.x, s.moss.y, [PALETTE.gold, 0xfff0b8, 0x9fe0ee], 60, {
+            speed: 260,
+            life: 1100,
+          });
           break;
         case 'predatorWarn':
           if (e.near)
@@ -363,10 +566,12 @@ export class LevelScene extends Phaser.Scene {
             );
           break;
         case 'deterred':
+          ring(this, s.moss.x, s.moss.y, PALETTE.gold, 60);
+          burst(this, s.moss.x, s.moss.y, [PALETTE.gold, 0xffffff], 24, { scale: 0.45 });
           announce(e.kind === 'giant' ? 'The giant salamander backs off.' : 'The snake backs off.');
           break;
         case 'caught':
-          if (!progress().reducedEffects) this.cameras.main.shake(180, 0.006);
+          shake(this, 180, 0.006);
           break;
         case 'lost':
           announce(

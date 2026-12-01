@@ -4,6 +4,22 @@ All notable changes to this project. Format loosely follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Changed (2026-11-30, after playtesting)
+
+- Playable tutorials: walk, drink and follow the stream (level 1), and the tail raise (first level with
+  a predator). The clock and the dens wait, both can be skipped, and HOW TO PLAY replays the first.
+- Far less text: a moisture bar, a clock and a two-second level banner. The ending shows one idea per
+  page with LEARN MORE.
+- New art: each level is one painted valley (streams, moss, nurse logs, rock and firs), a wave-walking
+  Moss, flowing water, ripples, better predators, rain, light shafts, and a painted dusk forest.
+- Touch: one drag stick (also works with the mouse), a bigger TAIL button, bigger menu rows.
+  Menus now work with a gamepad.
+
+### Fixed (2026-11-30)
+
+- The game ran faster on screens above 60 Hz.
+- The last ending card could skip or repeat. Quick key presses no longer skip menu rows.
+
 ### Added
 
 - Predators. Garter snake dens (`S`) on the overland routes of levels 3–5, and a Pacific giant
