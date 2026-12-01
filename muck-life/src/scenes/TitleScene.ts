@@ -36,7 +36,7 @@ export class TitleScene extends Phaser.Scene {
     veil.fillStyle(PALETTE.ink, 0.55);
     veil.fillRoundedRect(width / 2 - 330, 228, 660, 452, 18);
 
-    new Button(this, 92, 30, 150, 34, '-80 STUDIOS', () => (window.location.href = '../'));
+    new Button(this, 122, 42, 200, 52, '-80 STUDIOS', () => (window.location.href = '../'));
     drawLogo(this, width / 2, 120, 0.9).setDepth(20);
     addCenteredText(this, 206, 'It’s a dirty job. Somebody’s gotta oxygenate it.', {
       ...TEXT_STYLES.body,
