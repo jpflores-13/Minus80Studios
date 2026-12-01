@@ -12,6 +12,15 @@ export class PauseScene extends Phaser.Scene {
     const { width, height } = this.scale;
     this.add.rectangle(0, 0, width, height, 0x0d0a1f, 0.8).setOrigin(0);
     addCenteredText(this, 150, 'PAUSED', TEXT_STYLES.title);
+    const touch = this.sys.game.device.input.touch;
+    addCenteredText(
+      this,
+      height - 90,
+      touch
+        ? '◀ ▶ run · JUMP · ▲ ▼ climb · POWER: stop machines'
+        : '← → run · SPACE jump · ↑ ↓ climb · E stop machines',
+      { ...TEXT_STYLES.hud, align: 'center' },
+    );
     const resume = () => {
       this.scene.resume('Stage');
       this.scene.stop();

@@ -2,8 +2,11 @@ import Phaser from 'phaser';
 import { BOSSES, BOSS_STAGES, interaction } from '../content/characters';
 import { PALETTE, ZOOM } from '../config/gameConfig';
 import { TouchControls } from '../input/TouchControls';
+import { GAME } from '../config/tuning';
+import { progress } from '../config/progress';
 import { progressOf, stageOf, timeLeft } from '../systems/boss';
 import type { StageScene } from './StageScene';
+import { ControlHints, type PowerLabel } from '../ui/ControlHints';
 import { TEXT_STYLES } from '../ui/text';
 
 // The heads-up display, drawn crisp at screen resolution on top of the zoomed-in stage.
@@ -15,6 +18,7 @@ export class HudScene extends Phaser.Scene {
   private bossTexts: Phaser.GameObjects.Text[] = [];
   private badges: Phaser.GameObjects.Text[] = [];
   private touch: TouchControls | null = null;
+  private hints!: ControlHints;
   private banner!: Phaser.GameObjects.Text;
   private bannerSub!: Phaser.GameObjects.Text;
 
@@ -65,6 +69,7 @@ export class HudScene extends Phaser.Scene {
       .setDepth(60)
       .setAlpha(0);
     this.touch = new TouchControls(this, () => this.stage.pause());
+    this.hints = new ControlHints(this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.touch?.destroy());
     // called from here, not by Stage right after launch(): launch() queues Hud's own create()
     // rather than running it inline, so calling flashBanner() immediately after launch() would
@@ -84,7 +89,7 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
-  override update(): void {
+  override update(time: number): void {
     const s = this.stage.game$;
     const g = this.g;
     g.clear();
@@ -106,6 +111,13 @@ export class HudScene extends Phaser.Scene {
     ].filter(Boolean);
     const clock = this.stage.data$.timeTrial ? `⏱ ${s.time.toFixed(2)}s · ` : '';
     this.infoText.setText(`${clock}◆ ${s.bits}${powers.length ? `   ${powers.join(' · ')}` : ''}`);
+
+    // what the power button does right here: swap at a pod, or stop / freeze a machine in range
+    const cx = s.player.x + s.player.w / 2;
+    const cy = s.player.y + s.player.h / 2;
+    const atPod = s.pods.some((p) => Math.abs(p.x - cx) < 20 && Math.abs(p.y - cy) < 28);
+    let power: PowerLabel = atPod ? 'SWAP' : 'POWER';
+    let hot = atPod;
 
     // boss countdown panels, top right
     const cam = this.stage.cameras.main;
@@ -165,11 +177,27 @@ export class HudScene extends Phaser.Scene {
         badge.setVisible(false);
         return;
       }
+      const inRange =
+        Math.abs(boss.x - cx) <= GAME.burstRangeX && Math.abs(boss.y - 16 - cy) <= GAME.burstRangeY;
       const r = interaction(s.hero, boss.config.kind, stage);
+      const stoppable = r.ok && role === 'off-target';
+      if (stoppable && !atPod) {
+        power = r.effect === 'freeze' ? 'FREEZE' : 'STOP';
+        hot = inRange;
+      }
+      const button = this.input.gamepad?.pad1 ? 'X' : 'E';
       const text = r.ok
         ? r.effect === 'freeze'
-          ? '❄ FREEZE!'
-          : '✓ NOW!'
+          ? inRange
+            ? this.touch?.active
+              ? '❄ TAP FREEZE!'
+              : `❄ PRESS ${button}!`
+            : '▸ GET CLOSER'
+          : inRange
+            ? this.touch?.active
+              ? '✓ TAP STOP!'
+              : `✓ PRESS ${button}!`
+            : '▸ GET CLOSER'
         : r.reason === 'too-late'
           ? 'TOO LATE'
           : '✕ SWAP HERO';
@@ -179,5 +207,7 @@ export class HudScene extends Phaser.Scene {
         .setText(role === 'off-target' || role === 'desired' ? text : '✓ LEAVE IT')
         .setColor(r.ok ? PALETTE.textMint : PALETTE.textRed);
     });
+    this.hints.draw(power, hot, time, progress().reducedEffects);
+    this.touch?.setPower(power, hot);
   }
 }

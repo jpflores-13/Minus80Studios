@@ -9,6 +9,7 @@ import { getStage } from '../levels';
 import { stageOf, timeLeft } from '../systems/boss';
 import { createGame, stepGame, type GameEvent, type GameState } from '../systems/game';
 import { TILE, type Tile } from '../systems/tilemap';
+import type { HudScene } from './HudScene';
 import { announce } from '../ui/announce';
 import { shouldPlayTutorial, startCoach } from '../ui/Coach';
 import { burst, gradient, light, motes, ring, shake, vignette } from '../ui/fx';
@@ -97,8 +98,8 @@ export class StageScene extends Phaser.Scene {
     const map = this.game$.map;
     const worldW = map.width * TILE;
     const worldH = map.height * TILE;
-    // On touch screens the ground is lifted clear of the thumb buttons.
-    const lift = this.sys.game.device.input.touch ? 48 : 0;
+    // The ground is lifted clear of the thumb buttons (touch) or the key bar.
+    const lift = this.sys.game.device.input.touch ? 48 : 22;
     for (let x = 0; lift && x < worldW; x += TILE)
       for (let k = 0; k < 3; k++)
         this.add
@@ -188,12 +189,14 @@ export class StageScene extends Phaser.Scene {
       .forEach((o) => this.pickupGlows.push(o as Phaser.GameObjects.Image));
     this.cameras.main.startFollow(this.player, true, 0.15, 0.15, 0, 0);
 
+    this.teaching = false;
+    this.maybeTutorial();
     // the banner lives in Hud, which runs at screen resolution; this scene's own camera is
     // zoomed. Passed as launch data (not called afterward) since launch() queues Hud's create()
     // rather than running it inline; calling into Hud right after launch() would race it.
     this.scene.launch('Hud', {
       stage: this,
-      bannerTitle: stage.name.toUpperCase(),
+      bannerTitle: this.teaching ? '' : stage.name.toUpperCase(),
       bannerSub: stage.intro[0] ?? '',
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -201,7 +204,6 @@ export class StageScene extends Phaser.Scene {
       sound.setUrgency(1);
     });
     sound.playSong('stage');
-    this.maybeTutorial();
     const offTarget = this.game$.bosses.filter((b) => b.config.role === 'off-target');
     announce(
       `Stage ${stage.number}: ${stage.name}. ${stage.intro.join(' ')} Playing as ${this.game$.hero.name}. ${offTarget.length === 1 ? 'One machine is' : `${offTarget.length} machines are`} at the wrong target. Move right, press jump to jump, and use your power when you are next to it.`,
@@ -242,7 +244,7 @@ export class StageScene extends Phaser.Scene {
           done: () => Math.abs(boss.x - s.player.x) < 90,
         },
         {
-          text: { touch: 'Stop it! Tap ★', keys: 'Stop it! Press E', pad: 'Stop it! Press X' },
+          text: { touch: 'Stop it! Tap STOP', keys: 'Stop it! Press E', pad: 'Stop it! Press X' },
           target: () => ({ x: boss.x, y: boss.y - 20, r: 34 }),
           done: () => boss.state === 'stopped',
         },
@@ -250,6 +252,11 @@ export class StageScene extends Phaser.Scene {
       onEnd: () => {
         this.teaching = false;
         this.events.off('jumped');
+        const stage = getStage(this.data$.stageId);
+        (this.scene.get('Hud') as HudScene).flashBanner(
+          stage.name.toUpperCase(),
+          stage.intro[0] ?? '',
+        );
       },
     });
   }

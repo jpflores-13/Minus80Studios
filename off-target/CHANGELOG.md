@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Changed (2026-12-01, after playtesting)
+
+- The controls stay on screen: key chips along the bottom (keyboard or gamepad), and the touch power
+  button is named after what it does (STOP, FREEZE, SWAP) and lights up when it will work.
+- A machine's badge says GET CLOSER until you are in range, then names the button. It used to say NOW!
+  from well outside the power's range.
+- The pause screen lists the controls.
+
 ### Changed (2026-11-30, after playtesting)
 
 - A playable tutorial in stage 1 (the machine waits; skippable; HOW TO PLAY replays it).
