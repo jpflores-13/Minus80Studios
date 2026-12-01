@@ -15,6 +15,11 @@ All notable changes to this project. Format loosely follows [Keep a Changelog](h
 - Touch: one drag stick (also works with the mouse), a bigger TAIL button, bigger menu rows.
   Menus now work with a gamepad.
 
+### Added (2026-12-01)
+
+- An original tune (D dorian, 6/8), synthesized in code (`src/audio/`), with music on/off and volume in
+  Settings and music on/off in the pause menu.
+
 ### Fixed (2026-11-30)
 
 - The game ran faster on screens above 60 Hz.

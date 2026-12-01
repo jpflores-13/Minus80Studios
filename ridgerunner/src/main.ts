@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import './style.css';
+import { music } from './audio/Sound';
 import { createGameConfig } from './config/gameConfig';
 import { textScale } from './config/progress';
 import { BootScene } from './scenes/BootScene';
@@ -21,6 +22,7 @@ import { installTextScaling } from './ui/textScaling';
 installTextScaling(textScale);
 installKeyFix();
 trackInput();
+music.install();
 
 const game = new Phaser.Game(
   createGameConfig('game-container', [
@@ -40,7 +42,7 @@ const game = new Phaser.Game(
 );
 
 watchPerformance(game);
-if (import.meta.env.DEV) (window as unknown as { __game?: Phaser.Game }).__game = game;
+if (import.meta.env.DEV) Object.assign(window, { __game: game, __music: music });
 
 game.events.once(Phaser.Core.Events.READY, () => {
   game.canvas.setAttribute('role', 'application');

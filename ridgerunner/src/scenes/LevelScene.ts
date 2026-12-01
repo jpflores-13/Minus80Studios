@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { music } from '../audio/Sound';
 import { PALETTE, ZOOM } from '../config/gameConfig';
 import { progress } from '../config/progress';
 import { getLevel } from '../levels';
@@ -175,6 +176,7 @@ export class LevelScene extends Phaser.Scene {
       this.scene.stop('Hud');
       this.input.keyboard?.removeAllListeners();
     });
+    music.setMood('trail');
     this.maybeTutorial();
     const denNote = s.land.dens.length
       ? ' Predators strike in a steady rhythm: wait for one to settle, then slip past. Press SPACE or E to raise your tail and fend off a strike.'

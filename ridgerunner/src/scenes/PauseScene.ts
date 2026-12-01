@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
+import { music } from '../audio/Sound';
 import { PALETTE } from '../config/gameConfig';
+import { progress } from '../config/progress';
 import { Menu } from '../ui/Menu';
 import { addCenteredText, TEXT_STYLES } from '../ui/text';
 
@@ -13,7 +15,9 @@ export class PauseScene extends Phaser.Scene {
     this.add.rectangle(0, 0, width, height, PALETTE.ink, 0.85).setOrigin(0);
     addCenteredText(this, height * 0.3, 'PAUSED', TEXT_STYLES.title);
     this.input.keyboard?.on('keydown-P', () => resume());
+    music.duck(true);
     const resume = () => {
+      music.duck(false);
       this.scene.stop();
       this.scene.resume('Level');
     };
@@ -28,6 +32,10 @@ export class PauseScene extends Phaser.Scene {
             this.scene.stop('Level');
             this.scene.start('Level', { levelId: data.levelId, beyond: data.beyond });
           },
+        },
+        {
+          label: () => `MUSIC: ${progress().music ? 'ON' : 'OFF'}`,
+          action: () => music.toggle(),
         },
         {
           label: () => 'TITLE',

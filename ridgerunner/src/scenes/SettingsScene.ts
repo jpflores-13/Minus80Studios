@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { music } from '../audio/Sound';
 import { PALETTE } from '../config/gameConfig';
 import { progress, saveProgress } from '../config/progress';
 import { drawBackdrop } from '../render/backdrop';
@@ -20,6 +21,14 @@ export class SettingsScene extends Phaser.Scene {
     this.menu = new Menu(
       this,
       [
+        {
+          label: () => `MUSIC: ${progress().music ? 'ON' : 'OFF'}`,
+          action: () => music.toggle(),
+        },
+        {
+          label: () => `VOLUME: ${Math.round(progress().volume * 100)}%`,
+          action: () => music.nextVolume(),
+        },
         {
           label: () => `REDUCED MOTION: ${progress().reducedEffects ? 'ON' : 'OFF'}`,
           help: 'Turns off screen-shake-style effects and background animation.',
@@ -51,9 +60,9 @@ export class SettingsScene extends Phaser.Scene {
         { label: () => 'BACK', action: () => this.scene.start('Title') },
       ],
       width / 2,
-      180,
+      140,
       560,
-      80,
+      72,
       () => this.scene.start('Title'),
     );
   }

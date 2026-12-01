@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { music } from '../audio/Sound';
 import { PALETTE } from '../config/gameConfig';
 import { progress, saveProgress } from '../config/progress';
 import { getLevel, LEVELS } from '../levels';
@@ -22,6 +23,7 @@ export class ResultsScene extends Phaser.Scene {
     const { total, stars } = score(s);
     const { width } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.charcoal);
+    music.setMood('title');
     drawBackdrop(this);
     const key = data.beyond ? 'beyond' : data.levelId;
     if (won && (!progress().best[key] || total > progress().best[key]!.score))

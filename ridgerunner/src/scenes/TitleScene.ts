@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { music } from '../audio/Sound';
 import { PALETTE } from '../config/gameConfig';
 import { progress } from '../config/progress';
 import { LEVELS } from '../levels';
@@ -24,6 +25,7 @@ export class TitleScene extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(PALETTE.forest).fadeIn(300);
+    music.setMood('title');
     drawBackdrop(this);
     light(this, width * 0.24, height * 0.66, PALETTE.gold, 300, 0.45).setDepth(-1);
     this.moss = this.add

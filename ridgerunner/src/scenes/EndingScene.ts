@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { music } from '../audio/Sound';
 import { PALETTE } from '../config/gameConfig';
 import { saveProgress } from '../config/progress';
 import { CLOSING_LINE, DID_YOU_KNOW, ENDING_PAGES } from '../content/science';
@@ -20,6 +21,7 @@ export class EndingScene extends Phaser.Scene {
     this.page = -1;
     this.items = [];
     this.cameras.main.setBackgroundColor(PALETTE.ink);
+    music.setMood('title');
     drawBackdrop(this);
     saveProgress({ seenEnding: true });
     addCenteredText(this, this.scale.height - 30, '▸', TEXT_STYLES.title);
