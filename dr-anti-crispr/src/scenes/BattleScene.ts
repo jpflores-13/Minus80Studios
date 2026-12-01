@@ -186,13 +186,13 @@ export class BattleScene extends Phaser.Scene {
       .setDepth(60)
       .setAlpha(0);
     this.newEnemyText = this.add
-      .text(width - 20, height - 20, '', {
+      .text(width / 2, 118, '', {
         ...TEXT_STYLES.hud,
-        fontSize: '18px',
+        fontSize: '22px',
         color: PALETTE.textMint,
-        align: 'right',
+        align: 'center',
       })
-      .setOrigin(1, 1)
+      .setOrigin(0.5)
       .setDepth(55)
       .setAlpha(0);
     this.cloudBtn = new Button(
