@@ -13,7 +13,8 @@ Dark, quiet, bioluminescent. A deep-water night dive: mostly darkness, with colo
 | Reef backdrop             | 320×180           | ×4            | Sand, ripples, rocks with crevices, coral heads, and seagrass beds                                     |
 | Particles                 | 1×1               | ×2            | Marine snow                                                                                            |
 
-All pixel art renders with nearest-neighbour filtering (`pixelArt: true`).
+Since 2026-11-30 the sprites above keep their logical size but are drawn at 8x with a soft outline
+(`src/ui/hires.ts`) and smooth filtering, and the reef is painted at run time (`src/render/Reef.ts`).
 
 ## Palette (`src/config/gameConfig.ts`, character palettes in `src/characters/*.ts`)
 
